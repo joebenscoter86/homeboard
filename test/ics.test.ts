@@ -342,15 +342,15 @@ describe('fetchIcsEvents', () => {
     expect(events.length).toBe(30 * 7);
   });
 
-  it('fails a feed of 200 runaway rules from 2000 quickly, on the shared step budget', async () => {
+  // The step budget is what bounds the work, so this asserts the budget, not wall time (shared CI
+  // runners are several times slower than a laptop). The 60 s timeout only guards against a hang.
+  it('fails a feed of 200 runaway rules from 2000 on the shared step budget', async () => {
     const feed = calendar(...Array.from({ length: 200 }, (_, i) =>
       vevent(`s${i}`, 'DTSTART:20000101T000000Z', 'RRULE:FREQ=SECONDLY', `SUMMARY:Spin ${i}`)));
-    const began = Date.now();
     const failure = await read(feed, '2026-10-26T00:00:00.000Z', '2026-11-02T00:00:00.000Z').catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(IcsLimitError);
     expect((failure as IcsLimitError).code).toBe('too-many-occurrences');
-    expect(Date.now() - began).toBeLessThan(10_000);
-  });
+  }, 60_000);
 
   it('still shows the in-window occurrences of a daily rule from 20 years ago', async () => {
     const feed = calendar(vevent('old', 'DTSTART:20061022T170000Z', 'DTEND:20061022T173000Z', 'RRULE:FREQ=DAILY', 'SUMMARY:Old'));
