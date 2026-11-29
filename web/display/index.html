@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1280, height=800" />
+    <meta name="color-scheme" content="dark" />
+    <!-- window.Homeboard reaches every frame; the kiosk checks only the top page. No frames,
+         no plugins, no <base>. The same policy is sent as a header (web/public/_headers), which
+         adds frame-ancestors; a <meta> cannot carry that one. Keep the two in step. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'"
+    />
+    <title>Homeboard</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

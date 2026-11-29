@@ -1,0 +1,41 @@
+{
+  "name": "homeboard",
+  "version": "0.1.0",
+  "description": "Homeboard: the family calendar for the kitchen fridge (Cloudflare Worker + D1/R2, Preact display and phone pages)",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "build": "vite build",
+    "dev:worker": "wrangler dev --port 8787",
+    "dev:web": "vite",
+    "deploy": "vite build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply homeboard --local",
+    "db:migrate:remote": "wrangler d1 migrations apply homeboard --remote",
+    "seed:dev": "tsx scripts/seed-dev.mjs",
+    "check:docs": "node scripts/check-docs.mjs"
+  },
+  "dependencies": {
+    "@fontsource/figtree": "^5.3.0",
+    "@fontsource/fraunces": "^5.3.0",
+    "hono": "^4.13.23",
+    "ical.js": "^2.2.1",
+    "jose": "^6.2.13",
+    "postal-mime": "^4.1.4",
+    "preact": "^11.0.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261022.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
+    "@types/node": "^26.6.5",
+    "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5",
+    "wrangler": "^4.169.1"
+  }
+}

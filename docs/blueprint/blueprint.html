@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homeboard Hardware Blueprint</title>
+<!-- Homeboard hardware blueprint: five 1920x1080 drawing sheets in a paper-and-ink drafting style.
+     ?sheet=1..5 shows one sheet at 1920x1080; no sheet shows all five.
+     ?theme=paper (default, grid) | clear (transparent background, for compositing on the mat) | blue (navy blueprint).
+     ?animate=1 draws the lines on, for screen-recorded B-roll. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  body.paper, body.clear {
+    --bg: #F2EEE4; --gridA: rgba(20,33,61,.055); --gridB: rgba(20,33,61,.11);
+    --ink: #14213D; --soft: #6B758C; --accent: #E2472B;
+    --fill: #F2EEE4; --fill2: #EAE5D9; --fill3: #DDD6C6; --hatch: rgba(20,33,61,.32);
+  }
+  body.blue {
+    --bg: #14213D; --gridA: rgba(242,238,228,.05); --gridB: rgba(242,238,228,.1);
+    --ink: #F2EEE4; --soft: #9AA6BE; --accent: #F2542D;
+    --fill: #14213D; --fill2: #1A2A4A; --fill3: #233559; --hatch: rgba(242,238,228,.3);
+  }
+  html, body { margin: 0; }
+  body.paper, body.blue { background: var(--bg); }
+  body.clear { background: transparent; }
+  body.gallery { background: #E4DED1; padding: 32px 0; }
+  body.gallery.blue { background: #0E172B; }
+  body.gallery svg { display: block; width: min(1600px, 94vw); height: auto; margin: 0 auto 32px; box-shadow: 0 10px 40px rgba(20,33,61,.18); }
+  body.single svg { display: block; width: 1920px; height: 1080px; }
+
+  .k   { fill: none; stroke: var(--ink); stroke-width: 2;   stroke-linecap: round; stroke-linejoin: round; }
+  .k15 { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .k1  { fill: none; stroke: var(--ink); stroke-width: 1;   stroke-linecap: round; stroke-linejoin: round; }
+  .h   { fill: none; stroke: var(--soft); stroke-width: 1;  stroke-linecap: round; }
+  .a   { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .dash { stroke-dasharray: 8 6; }
+  .dot  { stroke-dasharray: 3 5; }
+  .cl   { stroke-dasharray: 26 6 4 6; }
+  .f1 { fill: var(--fill); } .f2 { fill: var(--fill2); } .f3 { fill: var(--fill3); }
+  .fa { fill: var(--accent); } .fi { fill: var(--ink); } .fs { fill: var(--soft); }
+  text { font-family: 'Inter Tight', system-ui, sans-serif; fill: var(--ink); }
+  .lab   { font-size: 13px; font-weight: 600; letter-spacing: .14em; fill: var(--soft); }
+  .labs  { font-size: 11px; font-weight: 600; letter-spacing: .12em; fill: var(--soft); }
+  .lab-i { fill: var(--ink); }
+  .val   { font-size: 19px; font-weight: 500; }
+  .vals  { font-size: 15px; font-weight: 500; }
+  .b     { font-weight: 600; }
+  .serif { font-family: 'Instrument Serif', serif; font-style: italic; fill: var(--accent); }
+  .serifr { font-family: 'Instrument Serif', serif; }
+  .tacc  { fill: var(--accent); }
+  .ko    { paint-order: stroke; stroke: var(--fill); stroke-width: 7px; stroke-linejoin: round; }
+  .mid { text-anchor: middle; } .end { text-anchor: end; }
+  @keyframes hb-draw { to { stroke-dashoffset: 0; } }
+  @keyframes hb-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes hb-fill { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+</style>
+</head>
+<body>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const Q = new URLSearchParams(location.search);
+const THEME = ['paper', 'clear', 'blue'].includes(Q.get('theme')) ? Q.get('theme') : 'paper';
+const ONLY = Q.get('sheet');
+const ANIM = Q.get('animate') === '1';
+document.body.classList.add(THEME, ONLY ? 'single' : 'gallery');
+let N = 0; // current sheet number, used for unique def ids
+
+function E(tag, a, p) {
+  const e = document.createElementNS(NS, tag);
+  if (a) for (const k in a) {
+    if (k === 'text') e.textContent = a[k];
+    else if (a[k] !== undefined && a[k] !== null) e.setAttribute(k, a[k]);
+  }
+  if (p) p.appendChild(e);
+  return e;
+}
+const T = (p, x, y, s, cls, ex) => E('text', Object.assign({ x, y, class: cls || '', text: s }, ex || {}), p);
+const L = (p, x1, y1, x2, y2, cls, ex) => E('line', Object.assign({ x1, y1, x2, y2, class: cls || 'k' }, ex || {}), p);
+const R = (p, x, y, w, h, cls, ex) => E('rect', Object.assign({ x, y, width: w, height: h, class: cls || 'k' }, ex || {}), p);
+const C = (p, cx, cy, r, cls, ex) => E('circle', Object.assign({ cx, cy, r, class: cls || 'k' }, ex || {}), p);
+const PA = (p, d, cls, ex) => E('path', Object.assign({ d, class: cls || 'k' }, ex || {}), p);
+const PG = (p, pts, cls, ex) => E('polygon', Object.assign({ points: pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), class: cls || 'k' }, ex || {}), p);
+const arr = acc => `url(#${acc ? 'arrA' : 'arr'}${N})`;
+
+function newSheet(n) {
+  N = n;
+  const svg = E('svg', { viewBox: '0 0 1920 1080', width: 1920, height: 1080, 'data-sheet': n }, document.body);
+  const d = E('defs', {}, svg);
+  for (const [id, cls] of [['arr', 'fi'], ['arrA', 'fa']]) {
+    const m = E('marker', { id: id + n, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' }, d);
+    E('path', { d: 'M0,1.5 L10,5 L0,8.5 z', class: cls }, m);
+  }
+  const h = E('pattern', { id: 'hatch' + n, width: 9, height: 9, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, d);
+  E('line', { x1: 0, y1: 0, x2: 0, y2: 9, style: 'stroke:var(--hatch);stroke-width:1.3' }, h);
+  if (THEME !== 'clear') {
+    const g1 = E('pattern', { id: 'gA' + n, width: 40, height: 40, patternUnits: 'userSpaceOnUse' }, d);
+    E('path', { d: 'M40 0H0V40', style: 'fill:none;stroke:var(--gridA);stroke-width:1' }, g1);
+    const g2 = E('pattern', { id: 'gB' + n, width: 200, height: 200, patternUnits: 'userSpaceOnUse' }, d);
+    E('path', { d: 'M200 0H0V200', style: 'fill:none;stroke:var(--gridB);stroke-width:1.3' }, g2);
+    R(svg, 0, 0, 1920, 1080, '', { style: 'fill:var(--bg)' });
+    R(svg, 0, 0, 1920, 1080, '', { fill: `url(#gA${n})` });
+    R(svg, 0, 0, 1920, 1080, '', { fill: `url(#gB${n})` });
+  }
+  return svg;
+}
+
+function frame(svg, title, dwg) {
+  R(svg, 24, 24, 1872, 1032, 'k1');
+  R(svg, 48, 48, 1824, 984, 'k', { 'stroke-width': 2.5 });
+  for (let i = 1; i < 8; i++) { const x = 48 + 228 * i; L(svg, x, 24, x, 48, 'k1'); L(svg, x, 1032, x, 1056, 'k1'); }
+  for (let i = 0; i < 8; i++) { const x = 48 + 228 * (i + .5); T(svg, x, 40, String(i + 1), 'labs mid'); T(svg, x, 1048, String(i + 1), 'labs mid'); }
+  for (let i = 1; i < 4; i++) { const y = 48 + 246 * i; L(svg, 24, y, 48, y, 'k1'); L(svg, 1872, y, 1896, y, 'k1'); }
+  'ABCD'.split('').forEach((c, i) => { const y = 48 + 246 * (i + .5) + 4; T(svg, 36, y, c, 'labs mid'); T(svg, 1884, y, c, 'labs mid'); });
+  const x0 = 1272, y0 = 900, w = 600, h = 132;
+  R(svg, x0, y0, w, h, 'k f1');
+  L(svg, x0 + 120, y0, x0 + 120, y0 + h, 'k1');
+  L(svg, x0 + 120, y0 + 48, x0 + w, y0 + 48, 'k1');
+  L(svg, x0 + 120, y0 + 88, x0 + w, y0 + 88, 'k1');
+  T(svg, x0 + 130, y0 + 15, 'PROJECT', 'labs');
+  T(svg, x0 + 130, y0 + 40, 'HOMEBOARD', 'b', { style: 'font-size:23px;letter-spacing:.1em' });
+  T(svg, x0 + w - 12, y0 + 40, 'FAMILY CALENDAR · FRIDGE DISPLAY', 'labs end');
+  T(svg, x0 + 130, y0 + 62, 'TITLE', 'labs');
+  T(svg, x0 + 130, y0 + 82, title, 'vals b', { style: 'font-size:15px;letter-spacing:.06em' });
+  let cx = x0 + 120;
+  [['DWG NO', 120, dwg], ['REV', 60, 'A'], ['SHEET', 80, `${N} / 5`], ['SCALE', 90, 'NTS'], ['DATE', 130, '2026-10-22']].forEach(([lab, cw, val], i) => {
+    if (i > 0) L(svg, cx, y0 + 88, cx, y0 + h, 'k1');
+    T(svg, cx + 9, y0 + 102, lab, 'labs');
+    T(svg, cx + 9, y0 + 124, val, 'vals');
+    cx += cw;
+  });
+  // maker's mark: a tiny frame
+  R(svg, x0 + 30, y0 + 20, 60, 40, 'k15 f2', { rx: 5 });
+  R(svg, x0 + 36, y0 + 26, 48, 28, 'k1 f1', { rx: 2 });
+  L(svg, x0 + 41, y0 + 37, x0 + 62, y0 + 37, 'a', { 'stroke-width': 2 });
+  L(svg, x0 + 41, y0 + 44, x0 + 74, y0 + 44, 'h');
+  T(svg, x0 + 60, y0 + 86, 'DRAWN', 'labs mid');
+  T(svg, x0 + 60, y0 + 104, 'J. BENSCOTER', 'labs mid lab-i');
+  T(svg, x0 + 60, y0 + 120, 'WITH CLAUDE', 'labs mid');
+}
+
+function header(svg, title, accent) {
+  T(svg, 96, 116, `SHEET 0${N}  ·  HOMEBOARD HARDWARE BLUEPRINT`, 'lab');
+  T(svg, 92, 172, title, '', { style: 'font-size:48px;font-weight:500;letter-spacing:-.02em' });
+  T(svg, 96, 220, accent, 'serif', { style: 'font-size:38px' });
+}
+
+function balloon(p, n, bx, by, tx, ty, acc) {
+  const dx = tx - bx, dy = ty - by, d = Math.hypot(dx, dy) || 1;
+  L(p, bx + dx / d * 18, by + dy / d * 18, tx, ty, acc ? 'a' : 'k1', { 'stroke-width': 1.3 });
+  C(p, tx, ty, 3.5, acc ? 'fa' : 'fi');
+  C(p, bx, by, 18, 'k f1', acc ? { style: 'stroke:var(--accent)' } : {});
+  T(p, bx, by + 5.5, String(n), 'mid b' + (acc ? ' tacc' : ''), { style: 'font-size:16px' });
+}
+
+function dimH(p, x1, x2, y, label, e1, e2, acc) {
+  if (e1 != null) L(p, x1, e1, x1, y + (y > e1 ? 8 : -8), 'h');
+  if (e2 != null) L(p, x2, e2, x2, y + (y > e2 ? 8 : -8), 'h');
+  L(p, x1, y, x2, y, acc ? 'a' : 'k1', { 'marker-start': arr(acc), 'marker-end': arr(acc), 'stroke-width': acc ? 1.6 : 1.1 });
+  T(p, (x1 + x2) / 2, y - 8, label, 'vals mid ko' + (acc ? ' tacc' : ''));
+}
+function dimV(p, x, y1, y2, label, e1, e2, acc) {
+  if (e1 != null) L(p, e1, y1, x + (x > e1 ? 8 : -8), y1, 'h');
+  if (e2 != null) L(p, e2, y2, x + (x > e2 ? 8 : -8), y2, 'h');
+  L(p, x, y1, x, y2, acc ? 'a' : 'k1', { 'marker-start': arr(acc), 'marker-end': arr(acc), 'stroke-width': acc ? 1.6 : 1.1 });
+  const ym = (y1 + y2) / 2;
+  T(p, x - 9, ym, label, 'vals mid ko' + (acc ? ' tacc' : ''), { transform: `rotate(-90 ${x - 9} ${ym})` });
+}
+function lines(p, x, y, arr, cls, lh) { arr.forEach((s, i) => T(p, x, y + i * lh, s, cls)); }
+
+// A tiny, faithful wireframe of the Home screen (mockups/home.png at 1280x800).
+function miniUI(g, x, y, w) {
+  const s = w / 1280, X = v => x + v * s, Y = v => y + v * s, S = v => v * s;
+  const rr = (vx, vy, vw, vh, cls, rad) => R(g, X(vx), Y(vy), S(vw), S(vh), cls, { rx: S(rad || 0) });
+  rr(0, 0, 1280, 800, 'k15 f1', 12);
+  [[32, 10, 96], [138, 10, 112], [260, 10, 130]].forEach(([a, b, c]) => rr(a, b, c, 44, 'k1', 22));
+  T(g, X(32), Y(150), '7:05', 'serifr', { style: `font-size:${S(120)}px` });
+  rr(32, 182, 230, 16, 'f3', 4); rr(32, 226, 300, 16, 'f3', 4);
+  rr(32, 276, 360, 120, 'k1 f2', 14); R(g, X(32), Y(276), S(6), S(120), 'fa');
+  rr(52, 310, 260, 14, 'f3', 4); rr(52, 340, 200, 14, 'f3', 4);
+  rr(32, 410, 360, 70, 'k1 f2', 14); T(g, X(330), Y(462), '35', 'serif', { style: `font-size:${S(46)}px` });
+  rr(32, 494, 360, 108, 'k1 f2', 14); rr(52, 532, 160, 12, 'f3', 4); rr(52, 566, 200, 12, 'f3', 4);
+  const cols = [[412, 297, true], [721, 258], [991, 257]];
+  cols.forEach(([cx, cw, today], ci) => {
+    rr(cx, 64, cw, 640, today ? 'k15 f2' : 'k1 f2', 16);
+    rr(cx + 14, 84, 100, 22, 'f3', 5);
+    const ys = today ? [175, 270, 355, 440] : (ci === 1 ? [125, 210, 295] : [125, 210]);
+    if (today) { rr(cx + 14, 125, cw - 28, 34, 'f3', 9); }
+    ys.forEach((ey, i) => {
+      R(g, X(cx + 14), Y(ey), S(5), S(56), i === 1 && today ? 'fa' : 'fs', { rx: S(2) });
+      rr(cx + 30, ey + 6, cw * .55, 12, 'f3', 4);
+      rr(cx + 30, ey + 28, cw * .32, 10, 'f3', 4);
+    });
+    if (today) L(g, X(cx + 14), Y(250), X(cx + cw - 14), Y(250), 'a', { 'stroke-width': Math.max(1.2, S(3)) });
+  });
+  rr(32, 720, 287, 60, 'fi', 30);
+  [331, 563, 795, 1028].forEach(bx => rr(bx, 720, 220, 60, 'k1', 30));
+}
+
+/* ───────────────────────── SHEET 1 · GENERAL ARRANGEMENT ───────────────────────── */
+function sheet1() {
+  const s = newSheet(1);
+  T(s, 96, 124, 'HARDWARE BLUEPRINT  ·  REV A  ·  OCTOBER 2026', 'lab');
+  T(s, 86, 256, 'Homeboard', '', { style: 'font-size:132px;font-weight:500;letter-spacing:-.035em' });
+  T(s, 94, 338, 'a $60 photo frame,', 'serif', { style: 'font-size:66px' });
+  T(s, 94, 408, 'hacked into the', 'serif', { style: 'font-size:66px' });
+  T(s, 94, 478, 'family calendar.', 'serif', { style: 'font-size:66px' });
+  L(s, 96, 504, 300, 504, 'a', { 'stroke-width': 5 });
+
+  const rows = [
+    ['DISPLAY', '10.1″ IPS touch · 1280 × 800 · 160 dpi'],
+    ['PROCESSOR', 'Rockchip RK3326 · 4 × Cortex-A35'],
+    ['MEMORY', '1 GB RAM · ≈ 3.4 GB storage'],
+    ['SOFTWARE', 'Android 8.1 Go · WebView 106 · our kiosk'],
+    ['SENSORS', 'PIR motion · capacitive touch'],
+    ['POWER', '5 V over USB-C · no battery'],
+    ['MOUNT', '4 × N52 magnets · ≈ 60 lb rated pull'],
+    ['COST', '≈ $138 all-in · $0 a year'],
+  ];
+  rows.forEach(([k, v], i) => {
+    const y = 556 + i * 40;
+    L(s, 96, y, 760, y, 'h');
+    T(s, 96, y + 26, k, 'lab');
+    T(s, 262, y + 27, v, 'val' + (k === 'COST' ? ' tacc b' : ''));
+  });
+  L(s, 96, 876, 760, 876, 'h');
+
+  // Elevation: a 36" French-door fridge, drawn at 0.44 px/mm.
+  const g = E('g', {}, s);
+  const fx = 840, fy = 104, fw = 400, fh = 783;
+  R(g, fx, fy, fw, fh, 'k f2', { rx: 10 });
+  R(g, fx, fy, 198, 484, 'k15 f2', { rx: 8 }); R(g, fx + 202, fy, 198, 484, 'k15 f2', { rx: 8 });
+  R(g, fx, fy + 490, fw, fh - 490 - 26, 'k15 f2', { rx: 8 });
+  for (let i = 0; i < 9; i++) L(g, fx + 120 + i * 18, fy + fh - 17, fx + 128 + i * 18, fy + fh - 8, 'h');
+  R(g, fx + 178, fy + 96, 8, 290, 'k1 f3', { rx: 4 }); R(g, fx + 214, fy + 96, 8, 290, 'k1 f3', { rx: 4 });
+  R(g, fx + 60, fy + 512, 280, 9, 'k1 f3', { rx: 4.5 });
+  L(g, 790, fy + fh, 1290, fy + fh, 'k');
+  for (let x = 796; x < 1290; x += 16) L(g, x, fy + fh + 2, x - 10, fy + fh + 12, 'h');
+  // the frame on the left door at eye level (1500 mm)
+  const cy = fy + fh - 1500 * .44, cx = 929, frw = 114, frh = 75;
+  R(g, cx - frw / 2, cy - frh / 2, frw, frh, 'k15 f1', { rx: 4 });
+  R(g, cx - frw / 2 + 7, cy - frh / 2 + 6, frw - 14, frh - 14, 'k1 f3', { rx: 2 });
+  L(g, cx - 44, cy - 14, cx - 10, cy - 14, 'a', { 'stroke-width': 1.6 });
+  L(g, cx - 44, cy - 4, cx + 30, cy - 4, 'h'); L(g, cx - 44, cy + 6, cx + 20, cy + 6, 'h');
+  // detail circle B
+  C(g, cx, cy, 80, 'a dash', { 'stroke-width': 1.6 });
+  C(g, cx - 57, cy - 57, 15, 'k f1', { style: 'stroke:var(--accent)' }); T(g, cx - 57, cy - 52, 'B', 'mid b tacc', { style: 'font-size:15px' });
+  PA(g, `M${cx + 78},${cy - 18} C 1150,${cy - 60} 1220,${cy - 70} 1296,250`, 'a dash', { 'stroke-width': 1.4 });
+  // dimensions
+  dimV(g, 772, fy, fy + fh, '1780', fx - 6, null);
+  dimV(g, 812, cy, fy + fh, '1500  EYE LEVEL', cx - frw / 2 - 6, null, true);
+  dimH(g, fx, fx + fw, 930, '910', fy + fh + 4, fy + fh + 4);
+  T(g, fx, 966, 'FRIDGE SHOWN FOR SCALE · TYPICAL 36″ FRENCH-DOOR · MM', 'labs');
+
+  // Detail B: the frame, enlarged
+  const dx = 1300, dy = 150, dw = 520, dh = 340;
+  const d = E('g', {}, s);
+  R(d, dx, dy, dw, dh, 'k f2', { rx: 16 });
+  const sx = dx + 42, sy = dy + 34, sw = 435, sh = 272;
+  miniUI(d, sx, sy, sw);
+  // hidden magnets behind (dashed)
+  [[dx + 34, dy + 32], [dx + dw - 34, dy + 32], [dx + 34, dy + dh - 32], [dx + dw - 34, dy + dh - 32]].forEach(([x, y]) => C(d, x, y, 15, 'h dash', { 'stroke-width': 1.3 }));
+  R(d, dx + dw / 2 - 12, dy + dh - 21, 24, 9, 'k1 f3', { rx: 4.5 });
+  R(d, dx + dw - 3, dy + 240, 7, 22, 'k1 fi', { rx: 2 });
+  // diagonal
+  L(d, sx + 10, sy + sh - 10, sx + sw - 10, sy + 10, 'a dot', { 'stroke-width': 1.4 });
+  T(d, sx + sw / 2 + 64, sy + sh / 2 - 2, '10.1″', 'serif ko', { style: 'font-size:30px', transform: `rotate(-32 ${sx + sw / 2 + 64} ${sy + sh / 2 - 2})` });
+  dimH(d, dx, dx + dw, dy - 26, '≈ 260', dy + 4, dy + 4);
+  dimV(d, dx - 22, dy, dy + dh, '≈ 170', dx + 4, dx + 4);
+  balloon(d, 1, dx + 150, dy + dh + 54, sx + 150, sy + sh - 30);
+  balloon(d, 2, dx + dw / 2, dy + dh + 54, dx + dw / 2, dy + dh - 16, true);
+  balloon(d, 3, dx + dw + 30, dy + 300, dx + dw + 3, dy + 251);
+  balloon(d, 4, dx + dw - 74, dy + dh + 54, dx + dw - 34, dy + dh - 32);
+  T(d, dx, dy + dh + 104, 'DETAIL B  ·  THE FRAME, ENLARGED  ·  DIMENSIONS NOMINAL, MM', 'labs');
+  const legend = [['1', 'DISPLAY  10.1″ IPS, TOUCH'], ['2', 'PIR MOTION SENSOR  WAKES ON APPROACH'], ['3', 'USB-C  5 V POWER + SETUP CABLE'], ['4', 'N52 MAGNETS  ×4, ON THE BACK']];
+  legend.forEach(([n, t], i) => { T(d, dx + (i % 2) * 270, dy + dh + 140 + Math.floor(i / 2) * 26, n + '  ' + t, 'labs' + (n === '2' ? ' tacc' : '')); });
+
+  // Year-one cost
+  const cy0 = 722;
+  T(s, 1300, cy0, 'YEAR-ONE COST', 'lab');
+  [['Homeboard', 138, '$138', true], ['Skylight Calendar 2', 379, '$300 + $79/yr'], ['Hearth Display', 785, '$699 + $86/yr']].forEach(([n, v, t, me], i) => {
+    const y = cy0 + 22 + i * 40;
+    T(s, 1300, y + 15, n, 'vals' + (me ? ' b' : ''));
+    const bw = v / 785 * 250;
+    R(s, 1470, y + 1, bw, 18, me ? 'fa' : 'k1 f3', { rx: 3 });
+    T(s, 1470 + bw + 10, y + 15, t, 'vals' + (me ? ' tacc b' : ''));
+  });
+  T(s, 1300, cy0 + 150, 'LIST PRICES, OCT 2026. HOMEBOARD HAS NO SUBSCRIPTION.', 'labs');
+  frame(s, 'GENERAL ARRANGEMENT', 'HB-HW-01');
+}
+
+/* ───────────────────────── SHEET 2 · EXPLODED ASSEMBLY ───────────────────────── */
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function sheet2() {
+  const s = newSheet(2);
+  header(s, 'Exploded assembly', 'from the glass to the fridge door');
+  const S = 1.05, AX = [0.90 * S, 0.22 * S], AY = [0, -S], AZ = [0.62 * S, -0.42 * S], O = [170, 852];
+  const Z = { glass: 0, lcd: 120, board: 270, housing: 390, vhb: 520, magnet: 575, door: 680 };
+  const P = (x, y, z) => [O[0] + x * AX[0] + y * AY[0] + z * AZ[0], O[1] + x * AX[1] + y * AY[1] + z * AZ[1]];
+  const g = E('g', {}, s);
+  function plate(x0, x1, y0, y1, z0, t, front, side, cls) {
+    cls = cls || 'k15';
+    PG(g, [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z0 + t), P(x0, y1, z0 + t)], `${cls} ${side || 'f3'}`);
+    PG(g, [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z0 + t), P(x1, y0, z0 + t)], `${cls} ${side || 'f3'}`);
+    return PG(g, [P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0)], `${cls} ${front || 'f2'}`);
+  }
+  function face(pts, z, cls) { return PG(g, pts.map(([x, y]) => P(x, y, z)), cls); }
+  function disc(cx, cy, r, z0, t) {
+    const f = [], b = [];
+    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; f.push(P(cx + r * Math.cos(a), cy + r * Math.sin(a), z0)); b.push(P(cx + r * Math.cos(a), cy + r * Math.sin(a), z0 + t)); }
+    PG(g, hull(f.concat(b)), 'k15 f3'); PG(g, f, 'k15 f2');
+    const f2 = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; f2.push(P(cx + r * .55 * Math.cos(a), cy + r * .55 * Math.sin(a), z0)); }
+    PG(g, f2, 'h');
+  }
+  // exploded axis (behind everything)
+  const a0 = P(130, 85, -170), a1 = P(130, 85, 720);
+  L(g, a0[0], a0[1], a1[0], a1[1], 'a cl', { 'stroke-width': 1.3 });
+  // 7 · fridge door (partial)
+  plate(-70, 330, -70, 240, Z.door, 10, 'f3', 'f3');
+  face([[-70, -70], [330, -70], [330, 240], [-70, 240]], Z.door, '').setAttribute('style', `fill:url(#hatch${N});opacity:.55`);
+  // 6 · magnets
+  const corners = [[30, 30], [230, 30], [30, 140], [230, 140]];
+  corners.slice().reverse().forEach(([x, y]) => disc(x, y, 12, Z.magnet, 7));
+  // 5 · VHB pads
+  corners.slice().reverse().forEach(([x, y]) => plate(x - 12, x + 12, y - 12, y + 12, Z.vhb, 1.6, 'f1', 'f3', 'k1'));
+  // 4 · rear housing (an open tray, seen from the front)
+  const zh = Z.housing;
+  plate(0, 260, 0, 170, zh, 18, 'f2', 'f3');
+  face([[8, 8], [252, 8], [252, 162], [8, 162]], zh, 'k1 f3');
+  for (let i = 0; i < 9; i++) { const x = 70 + i * 14; PG(g, [P(x, 170, zh + 5), P(x + 7, 170, zh + 5), P(x + 7, 170, zh + 14), P(x, 170, zh + 14)], 'fi'); }
+  PG(g, [P(260, 118, zh + 4), P(260, 130, zh + 4), P(260, 130, zh + 13), P(260, 118, zh + 13)], 'fi');
+  // 3 · main board + ribbon + 2 · LCD + 1 · glass
+  const zb = Z.board;
+  plate(55, 205, 40, 130, zb, 1.8, 'f2', 'f3');
+  face([[118, 72], [143, 72], [143, 97], [118, 97]], zb, 'k1 f3');
+  face([[153, 80], [178, 80], [178, 94], [153, 94]], zb, 'k1 f3');
+  face([[153, 102], [183, 102], [183, 118], [153, 118]], zb, 'k1 f3');
+  face([[68, 96], [92, 96], [92, 116], [68, 116]], zb, 'k1 f3');
+  face([[90, 42], [170, 42], [170, 48], [90, 48]], zb, 'k1 fi');
+  const tc = P(130.5, 84.5, zb); T(g, tc[0], tc[1] + 3, 'RK3326', 'labs mid lab-i', { style: 'font-size:7px;letter-spacing:.04em' });
+  PG(g, [P(110, 14, Z.lcd + 5), P(150, 14, Z.lcd + 5), P(150, 46, zb), P(110, 46, zb)], 'k1 f3');
+  plate(14, 246, 12, 158, Z.lcd, 5, 'f2', 'f3');
+  face([[21, 18], [239, 18], [239, 152], [21, 152]], Z.lcd, 'k1 f1');
+  plate(0, 260, 0, 170, 0, 2.2, 'f1', 'f3');
+  face([[21, 18], [239, 18], [239, 152], [21, 152]], 0, 'h dash');
+  face([[122, 4], [138, 4], [138, 9], [122, 9]], 0, 'k1 f3');
+  [[40, 150, 90, 100], [60, 150, 110, 100]].forEach(([x1, y1, x2, y2]) => { const p1 = P(x1, y1, 0), p2 = P(x2, y2, 0); L(g, p1[0], p1[1], p2[0], p2[1], 'h', { 'stroke-width': 1.6 }); });
+  // 8 · cable and 9 · charger
+  const port = P(260, 124, zh + 9), px = port[0], py = port[1];
+  PA(g, `M${px},${py} C ${px + 46},${py + 14} ${px + 30},${py + 140} ${px + 6},${py + 200} S ${px - 14},${py + 290} ${px + 20},${py + 292}`, 'k', { 'stroke-width': 3 });
+  const ch = [px + 20, py + 275];
+  R(g, ch[0], ch[1], 46, 40, 'k15 f2', { rx: 4 });
+  PG(g, [[ch[0], ch[1]], [ch[0] + 14, ch[1] - 10], [ch[0] + 60, ch[1] - 10], [ch[0] + 46, ch[1]]], 'k15 f3');
+  PG(g, [[ch[0] + 46, ch[1]], [ch[0] + 60, ch[1] - 10], [ch[0] + 60, ch[1] + 30], [ch[0] + 46, ch[1] + 40]], 'k15 f3');
+  L(g, ch[0] + 16, ch[1] + 14, ch[0] + 16, ch[1] + 26, 'k', { 'stroke-width': 3 }); L(g, ch[0] + 30, ch[1] + 14, ch[0] + 30, ch[1] + 26, 'k', { 'stroke-width': 3 });
+
+  // balloons
+  const B = (n, x, y, z, ox, oy, acc) => { const t = P(x, y, z); balloon(s, n, t[0] + ox, t[1] + oy, t[0], t[1], acc); };
+  B(1, 14, 166, Z.glass, -60, -40);
+  B(2, 30, 156, Z.lcd, -60, -48);
+  B(3, 60, 128, Z.board, -56, -52, true);
+  B(4, 20, 170, Z.housing, -56, -50);
+  B(5, 242, 18, Z.vhb, 56, 36);
+  B(6, 242, 30, Z.magnet, 70, -6);
+  B(7, 330, 240, Z.door, 46, -30);
+  balloon(s, 8, px - 70, py + 190, px + 8, py + 196);
+  balloon(s, 9, px + 110, py + 300, px + 66, py + 294);
+  const ax = P(130, 85, -170); T(s, ax[0] - 6, ax[1] + 24, 'FRONT', 'labs tacc end');
+  const az = P(130, 85, 720); T(s, az[0] + 12, az[1] - 6, 'TO THE DOOR', 'labs tacc');
+
+  // Bill of materials
+  const bx = 1010, by = 262, cw = [44, 290, 316, 56, 124];
+  const colX = cw.reduce((a, w, i) => (a.push(i ? a[i - 1] + cw[i - 1] : bx), a), []);
+  const W = cw.reduce((a, b) => a + b, 0);
+  T(s, bx, by - 18, 'BILL OF MATERIALS', 'lab');
+  R(s, bx, by, W, 40, 'k1 f3');
+  ['NO', 'PART', 'SPEC', 'QTY', 'COST'].forEach((h, i) => T(s, colX[i] + 10, by + 26, h, 'labs lab-i'));
+  const rows = [
+    ['1', 'Cover glass + touch', 'capacitive, gslX680 controller', '1', ''],
+    ['2', '10.1″ IPS LCD + backlight', '1280 × 800 · 160 dpi', '1', ''],
+    ['3', 'Main board', 'SSA RK3326 · 1 GB · Android 8.1', '1', ''],
+    ['4', 'Rear housing', 'USB-C 5 V · PIR window · vents', '1', ''],
+    ['5', 'VHB tape pads', '3M VHB, 25 × 25 mm', '4', '$8.00'],
+    ['6', 'N52 disc magnets', 'K&J DC6TP-N52, rubber-coated', '4', '$25.76'],
+    ['7', 'Fridge door', 'steel skin · test with a magnet', '—', 'existing'],
+    ['8', 'USB-A → C cable, 10 ft', 'USB-IF certified', '1', '$6.88'],
+    ['9', 'USB-A charger', '5 V / 2 A · not the fridge outlet', '1', '≈ $10'],
+    ['10', 'Cord cover, 9 ft', 'Legrand CordMate C110', '1', '$15.54'],
+    ['11', 'Setup data cable', 'USB-A → C + C → A adapter', '1', '≈ $12'],
+  ];
+  rows.forEach((r, i) => {
+    const y = by + 40 + i * 44;
+    L(s, bx, y + 44, bx + W, y + 44, 'h');
+    r.forEach((c, j) => { if (c) T(s, colX[j] + 10, y + 28, c, j === 0 ? 'vals b' : (j === 2 ? 'vals' : 'vals'), j === 2 ? { style: 'fill:var(--soft)' } : {}); });
+  });
+  // items 1–4 are one frame
+  const fy0 = by + 40, fy1 = by + 40 + 4 * 44;
+  R(s, colX[4] + 6, fy0 + 6, cw[4] - 12, fy1 - fy0 - 12, 'a', { rx: 8, 'stroke-width': 1.6 });
+  T(s, colX[4] + cw[4] / 2, fy0 + 78, '$59.99', 'val mid tacc b');
+  T(s, colX[4] + cw[4] / 2, fy0 + 102, 'ONE FRAMEO', 'labs mid tacc');
+  T(s, colX[4] + cw[4] / 2, fy0 + 118, 'FRAME', 'labs mid tacc');
+  R(s, bx, by, W, 40 + rows.length * 44, 'k15');
+  cw.slice(0, -1).forEach((w, i) => L(s, colX[i + 1], by, colX[i + 1], by + 40 + rows.length * 44, 'h'));
+  const ty = by + 40 + rows.length * 44;
+  R(s, bx, ty, W, 52, 'k15 f2');
+  T(s, colX[1] + 10, ty + 33, 'TOTAL, ALL-IN', 'lab lab-i');
+  T(s, bx + W - 12, ty + 36, '≈ $138', 'end b tacc', { style: 'font-size:26px' });
+  lines(s, bx, ty + 86, ['ITEMS 1–4 SHIP AS ONE 10.1″ FRAMEO FRAME (RUNXION B0FSZ86HTM). PRICES: LIST, OCT 2026.', 'BOARDS VARY BY LISTING: CHECK THE BOARD BEFORE KEEPING IT (SHEET 03). MAGNET MATH: SHEET 04.'], 'labs', 20);
+  frame(s, 'EXPLODED ASSEMBLY + BILL OF MATERIALS', 'HB-HW-02');
+}
+
+/* ───────────────────────── SHEET 3 · INSIDE THE FRAME ───────────────────────── */
+function sheet3() {
+  const s = newSheet(3);
+  header(s, 'Inside the frame', 'the board, the sensors, and what we switched off');
+  const box = (x, y, w, h, t1, t2, acc, big) => {
+    R(s, x, y, w, h, (acc ? 'a' : 'k15') + ' f2', { rx: 8, 'stroke-width': acc ? 2.2 : 1.6 });
+    T(s, x + 14, y + (big ? 44 : 25), t1, big ? 'b' : 'vals b', big ? { style: 'font-size:30px' } : {});
+    if (t2) T(s, x + 14, y + (big ? 72 : 45), t2, 'labs' + (acc ? ' tacc' : ''));
+  };
+  const bus = (pts, label, lx, ly, acc) => {
+    PA(s, 'M' + pts.map(p => p.join(',')).join(' L'), acc ? 'a' : 'k15', { 'stroke-width': acc ? 2.2 : 1.5 });
+    if (label) T(s, lx, ly, label, 'labs mid ko' + (acc ? ' tacc' : ' lab-i'));
+  };
+  T(s, 96, 264, 'BLOCK DIAGRAM  ·  SSA RK3326 BOARD', 'lab');
+  // buses first so boxes sit on top
+  bus([[530, 336], [530, 380]], 'DDR', 556, 362);
+  bus([[830, 336], [830, 358], [600, 358], [600, 380]], 'NAND', 716, 352);
+  bus([[230, 336], [230, 358], [460, 358], [460, 380]], 'POWER RAILS', 340, 352);
+  bus([[340, 418], [420, 418]], 'I²C', 380, 412);
+  bus([[340, 492], [420, 492]], 'I²C', 380, 486);
+  bus([[640, 418], [720, 418]], 'SDIO', 680, 412);
+  bus([[640, 492], [720, 492]], 'GPIO', 680, 486, true);
+  bus([[530, 520], [530, 580]], 'DISPLAY', 572, 556);
+  bus([[612, 520], [612, 548], [830, 548], [830, 580]], 'PWM', 760, 542, true);
+  bus([[720, 608], [640, 608]], 'LED', 680, 602);
+  bus([[120, 608], [100, 608], [100, 308], [120, 308]], '5 V', 100, 470);
+  bus([[340, 608], [390, 608], [390, 505], [420, 505]], 'USB · ADB', 390, 560);
+  box(120, 280, 220, 56, 'Power · PMIC', 'RAILS FOR SOC, PANEL, WI-FI');
+  box(420, 280, 220, 56, 'RAM', '1 GB');
+  box(720, 280, 220, 56, 'Storage', 'NAND ≈ 3.4 GB');
+  box(420, 380, 220, 140, 'RK3326', '4 × CORTEX-A35 · MALI-G31', true, true);
+  box(120, 390, 220, 56, 'Touch controller', 'GSLX680');
+  box(120, 464, 220, 56, 'Accelerometer', 'SC7A30');
+  box(720, 390, 220, 56, 'Wi-Fi', '2.4 GHZ · IOT NETWORK ONLY');
+  box(720, 464, 220, 56, 'PIR motion sensor', 'WALK-UP WAKE', true);
+  box(120, 580, 220, 56, 'USB-C port', '5 V IN · SETUP CABLE');
+  box(420, 580, 220, 56, 'LCD panel', '10.1″ IPS · 1280 × 800');
+  box(720, 580, 220, 56, 'Backlight driver', 'NIGHT: BACKLIGHT TO ZERO', true);
+  lines(s, 96, 676, ['BUS NAMES ARE TYPICAL FOR THIS BOARD CLASS; THE DISCOVERY STEP CONFIRMS THEM ON THE UNIT.', 'NO BATTERY ON BOARD: A POWER CUT IS A REBOOT, AND THE KIOSK COMES BACK BY ITSELF.'], 'labs', 20);
+
+  // Software stack
+  T(s, 1040, 264, 'SOFTWARE STACK', 'lab');
+  const stack = [
+    ['Homeboard display', 'WEB APP · SYNCS GOOGLE CALENDAR', true],
+    ['Homeboard kiosk', 'THE HOME APP · BRIGHTNESS, MOTION, HEALTH', true],
+    ['System WebView 106', 'ANDROID’S BUILT-IN BROWSER ENGINE'],
+    ['Android 8.1 Go', 'STOCK FIRMWARE · ADB SWITCH IN SETTINGS'],
+    ['SSA RK3326 board', 'THE HARDWARE ON THE LEFT'],
+  ];
+  stack.forEach(([t, sub, acc], i) => {
+    const y = 284 + i * 74;
+    R(s, 1040, y, 400, 62, (acc ? 'a' : 'k15') + ' ' + (acc ? 'f1' : 'f2'), { rx: 8, 'stroke-width': acc ? 2.2 : 1.6 });
+    T(s, 1058, y + 27, t, 'vals b' + (acc ? ' tacc' : ''));
+    T(s, 1058, y + 48, sub, 'labs');
+  });
+  L(s, 1240, 346, 1240, 358, 'a', { 'marker-start': arr(true), 'marker-end': arr(true), 'stroke-width': 1.6 });
+  T(s, 1254, 356, 'window.Homeboard', 'labs tacc', { style: 'letter-spacing:.02em;font-size:12px' });
+  T(s, 1480, 264, 'SWITCHED OFF  ·  pm disable-user', 'lab');
+  [['Frameo app', 'net.frameo.frame'], ['FOTA updater', 'com.adups.fota'], ['Rockchip updater', 'android.rockchip.update.service']].forEach(([t, pkg], i) => {
+    const y = 284 + i * 74;
+    R(s, 1480, y, 352, 62, 'k15 f2 dash', { rx: 8 });
+    T(s, 1498, y + 27, t, 'vals b', { style: 'fill:var(--soft)' });
+    T(s, 1498, y + 48, pkg, 'labs', { style: 'letter-spacing:.02em' });
+    L(s, 1490, y + 54, 1822, y + 8, 'a', { 'stroke-width': 2 });
+  });
+  lines(s, 1480, 530, ['REVERSIBLE: pm default-state', 'TURNED OFF BEFORE THE FRAME', 'EVER TOUCHES WI-FI'], 'labs', 20);
+
+  // Hack path
+  const hy = 800;
+  T(s, 96, 752, 'THE HACK PATH  ·  NO FLASH WRITES  ·  EVERY STEP UNDOABLE OVER USB', 'lab');
+  const steps = [['Board check', 'KEEP OR RETURN'], ['Backup', 'VERIFIED, READ-ONLY'], ['Install kiosk', 'ADB INSTALL'], ['Way back', 'PROVE IT FIRST'], ['Kiosk as Home', 'BOOTS INTO IT'], ['Vendor apps off', 'BEFORE WI-FI'], ['Go online', 'IOT NETWORK'], ['Power-cut test', 'COMES BACK ALONE']];
+  const x0 = 130, step = (1800 - x0) / 7;
+  L(s, x0, hy, x0 + step * 7, hy, 'k15');
+  steps.forEach(([t, sub], i) => {
+    const x = x0 + i * step, acc = i === 0;
+    C(s, x, hy, 22, acc ? 'a f1' : 'k f1', acc ? { 'stroke-width': 2.4 } : {});
+    T(s, x, hy + 6, String(i + 1).padStart(2, '0'), 'mid b' + (acc ? ' tacc' : ''), { style: 'font-size:15px' });
+    T(s, x, hy + 52, t, 'vals b mid' + (acc ? ' tacc' : ''));
+    T(s, x, hy + 72, sub, 'labs mid');
+  });
+  frame(s, 'FRAME INTERNALS + SOFTWARE STACK', 'HB-HW-03');
+}
+
+/* ───────────────────────── SHEET 4 · INSTALLATION ───────────────────────── */
+function sheet4() {
+  const s = newSheet(4);
+  header(s, 'Installation', 'four magnets, one cable, no drilling');
+  // Elevation at 0.30 px/mm
+  T(s, 96, 264, 'FRONT ELEVATION', 'lab');
+  const fx = 330, fw = 273, fy = 345, fh = 535;
+  const cbx = fx - 36, cbw = fw + 72, ox = fx + 222;
+  R(s, cbx, 262, cbw, 74, 'k15 f2', { rx: 4 });
+  L(s, cbx + cbw / 2, 266, cbx + cbw / 2, 332, 'h');
+  R(s, cbx, 336, cbw, 4, 'fi');
+  // outlet + charger inside the cabinet (hidden lines)
+  R(s, ox, 282, 30, 40, 'h dash f1', { rx: 4 });
+  R(s, ox + 36, 290, 30, 26, 'k1 f3', { rx: 3 });
+  R(s, fx, fy, fw, fh, 'k f2', { rx: 7 });
+  R(s, fx, fy, 134, 330, 'k15 f2', { rx: 5 }); R(s, fx + 139, fy, 134, 330, 'k15 f2', { rx: 5 });
+  R(s, fx, fy + 334, fw, fh - 334 - 18, 'k15 f2', { rx: 5 });
+  R(s, fx + 120, fy + 70, 6, 200, 'k1 f3', { rx: 3 }); R(s, fx + 147, fy + 70, 6, 200, 'k1 f3', { rx: 3 });
+  R(s, fx + 46, fy + 350, 180, 6, 'k1 f3', { rx: 3 });
+  L(s, fx - 70, fy + fh, fx + fw + 80, fy + fh, 'k');
+  for (let x = fx - 64; x < fx + fw + 80; x += 14) L(s, x, fy + fh + 2, x - 9, fy + fh + 11, 'h');
+  const cy = fy + fh - 450, cx = fx + 63;
+  R(s, cx - 39, cy - 26, 78, 51, 'k15 f1', { rx: 3 });
+  R(s, cx - 34, cy - 21, 68, 41, 'k1 f3', { rx: 2 });
+  L(s, cx - 28, cy - 11, cx - 6, cy - 11, 'a', { 'stroke-width': 1.4 });
+  // cable route
+  PA(s, `M${ox + 36},303 H${fx + 12} V350 c -14,6 -14,22 0,28 V${cy + 18} H${cx - 39}`, 'a dash', { 'stroke-width': 2.2 });
+  R(s, fx - 3, fy + 42, 8, cy + 14 - (fy + 42), 'k1 f3', { rx: 2 });
+  const note = (x, y, tx, ty, t, acc) => { L(s, x, y, tx, ty, acc ? 'a' : 'k1', { 'stroke-width': 1.2 }); C(s, tx, ty, 3, acc ? 'fa' : 'fi'); T(s, x + (x < tx ? -6 : 6), y + 4, t, 'labs' + (x < tx ? ' end' : '') + (acc ? ' tacc' : ' lab-i')); };
+  const nr = fx + fw + 90, nl = fx - 92;
+  note(nr, 292, ox + 52, 300, 'OUTLET + 5 V CHARGER, IN THE CABINET');
+  note(nr, 318, ox + 16, 316, 'NOT THE FRIDGE’S OWN OUTLET');
+  note(nl, 360, fx + 4, 364, 'HINGE SLACK LOOP', true);
+  note(nl, 392, fx, 410, 'CORD COVER, PAINTED');
+  note(nl, 424, fx + 2, cy + 18, '10 FT USB-A → C', true);
+  note(nr, 404, cx + 39, cy - 10, 'FRAME AT EYE LEVEL');
+  dimV(s, fx + fw + 40, cy, fy + fh, '1500', cx + 42, null, true);
+  // section cut A–A through the frame
+  L(s, cx, cy - 46, cx, cy + 46, 'a cl', { 'stroke-width': 1.6 });
+  [[cx, cy - 46, -1], [cx, cy + 46, 1]].forEach(([x, y, d]) => { L(s, x, y, x + 18, y, 'a', { 'marker-end': arr(true), 'stroke-width': 1.6 }); T(s, x - 6, y + (d < 0 ? -4 : 14), 'A', 'b tacc end', { style: 'font-size:14px' }); });
+
+  // Section A–A
+  T(s, 700, 264, 'SECTION A–A  ·  THROUGH THE FRAME AND DOOR', 'lab');
+  const g = E('g', {}, s);
+  const dX = 1050, top = 300, bot = 860;
+  R(g, dX, top, 120, bot - top, '', { style: `fill:url(#hatch${N})` });
+  L(g, dX, top, dX, bot, 'k', { 'stroke-width': 3.2 });
+  L(g, dX + 120, top, dX + 120, bot, 'k15');
+  [[top, -1], [bot, 1]].forEach(([y]) => PA(g, `M${dX - 8},${y} l20,0 l6,-8 l8,16 l6,-8 l100,0`, 'k1'));
+  T(g, dX + 60, top - 14, 'DOOR', 'labs mid');
+  const hx0 = 975, hx1 = 1030, hy0 = 372, hy1 = 780;
+  R(g, hx0, hy0, hx1 - hx0, hy1 - hy0, 'k f2', { rx: 10 });
+  R(g, hx0, hy0 + 8, 5, hy1 - hy0 - 16, 'k1 f1');
+  R(g, hx0 + 8, hy0 + 26, 9, hy1 - hy0 - 52, 'k1 f3');
+  R(g, hx0 + 26, hy0 + 140, 4, 130, 'k1 fi');
+  [[hx1 - 1, 420], [hx1 - 1, 470], [hx1 - 1, 690]].forEach(([x, y]) => R(g, x - 2, y, 5, 26, 'f1'));
+  R(g, hx0 - 6, hy1 - 34, 8, 18, 'k1 f3', { rx: 3 });
+  [[400], [728]].forEach(([y]) => { R(g, hx1, y, 4, 34, 'k1 f1'); R(g, hx1 + 4, y - 2, 16, 38, 'k15 f3', { rx: 3 }); });
+  // forces
+  const gx = 1002, gy = (hy0 + hy1) / 2;
+  C(g, gx, gy, 6, 'k f1'); L(g, gx - 6, gy, gx + 6, gy, 'k1'); L(g, gx, gy - 6, gx, gy + 6, 'k1');
+  L(g, gx, gy + 8, gx, gy + 120, 'k', { 'marker-end': arr(), 'stroke-width': 2 });
+  T(g, hx0 - 12, gy + 112, 'W = 0.54 kg', 'vals end ko');
+  L(g, hx0 - 8, gy + 107, gx - 4, gy + 107, 'h');
+  L(g, hx1 + 30, gy + 60, hx1 + 30, gy - 70, 'a', { 'marker-end': arr(true), 'stroke-width': 2.2 });
+  T(g, hx1 + 40, gy - 50, 'FRICTION', 'labs tacc ko');
+  T(g, hx1 + 40, gy - 34, 'HOLDS IT UP', 'labs tacc ko');
+  // air gap
+  dimH(g, hx1, dX, hy0 - 24, '≈ 7 mm', hy0 - 2, top + 50, true);
+  [[1040, 760, 1040, 640], [1040, 610, 1040, 500]].forEach(([x1, y1, x2, y2]) => PA(g, `M${x1},${y1} C ${x1 - 6},${(y1 + y2) / 2} ${x2 + 6},${(y1 + y2) / 2} ${x2},${y2}`, 'h', { 'marker-end': arr(), 'stroke-width': 1.3 }));
+  const lab = (x, y, tx, ty, t, acc) => { L(g, x, y, tx, ty, acc ? 'a' : 'k1', { 'stroke-width': 1.1 }); C(g, tx, ty, 2.8, acc ? 'fa' : 'fi'); T(g, x - 6, y + 4, t, 'labs end' + (acc ? ' tacc' : ' lab-i')); };
+  lab(930, 430, 977, 440, 'COVER GLASS');
+  lab(930, 466, 988, 480, 'LCD + BACKLIGHT');
+  lab(930, 560, 1004, 560, 'MAIN BOARD');
+  lab(930, 612, 1022, 640, 'REAR HOUSING');
+  lab(930, 800, 979, 760, 'PIR WINDOW', true);
+  lab(1230, 412, 1044, 416, '', false);
+  T(g, 1238, 409, 'N52 MAGNET', 'labs lab-i'); T(g, 1238, 425, '+ VHB PAD', 'labs');
+  lab(1230, 860, 1100, 820, '');
+  T(g, 1238, 856, 'STEEL SKIN + FOAM', 'labs lab-i');
+  T(g, 1238, 680, 'WARM AIR RISES', 'labs lab-i'); T(g, 1238, 696, 'THROUGH THE GAP', 'labs');
+  L(g, 1232, 684, 1048, 600, 'h');
+
+  // Load check + checklist
+  const kx = 1390, ky = 280, kw = 440;
+  R(s, kx, ky, kw, 300, 'k15 f1', { rx: 10 });
+  T(s, kx + 22, ky + 34, 'LOAD CHECK', 'lab lab-i');
+  const lc = [['Frame mass', '0.54 kg  (1.2 lb)'], ['Rated pull, 4 × N52', '≈ 60 lb'], ['Shear on vertical steel', '15–25 % of pull'], ['Holding force', '≈ 9–15 lb']];
+  lc.forEach(([k, v], i) => { const y = ky + 76 + i * 40; T(s, kx + 22, y, k, 'vals'); T(s, kx + kw - 22, y, v, 'vals end b'); L(s, kx + 22, y + 14, kx + kw - 22, y + 14, 'h'); });
+  T(s, kx + 22, ky + 262, 'Safety factor', 'val b');
+  T(s, kx + kw - 22, ky + 266, '≈ 7–12 ×', 'end serif', { style: 'font-size:46px' });
+  T(s, kx + 22, ky + 290, 'MAGNETS HOLD BY FRICTION, NOT PULL. KEEP IT FLUSH.', 'labs');
+  const cky = 616;
+  T(s, kx, cky, 'BEFORE YOU STICK IT', 'lab');
+  ['A magnet holds on the exact spot', 'The spot is cool to the touch', 'The outlet isn’t the fridge’s own', 'Vents and the PIR window stay clear', '7-day soak: under 65 °C, zero touches'].forEach((t, i) => {
+    const y = cky + 30 + i * 46;
+    R(s, kx, y - 17, 22, 22, 'k15 f1', { rx: 4 });
+    PA(s, `M${kx + 5},${y - 6} l5,6 l9,-12`, 'a', { 'stroke-width': 2.4 });
+    T(s, kx + 36, y, t, 'vals');
+  });
+  frame(s, 'INSTALLATION + MOUNTING', 'HB-HW-04');
+}
+
+/* ───────────────────────── SHEET 5 · SYSTEM SCHEMATIC ───────────────────────── */
+function sheet5() {
+  const s = newSheet(5);
+  header(s, 'System schematic', 'from a phone to the fridge in about two minutes');
+  const blk = (x, y, w, h, t, sub, acc) => {
+    R(s, x, y, w, h, (acc ? 'a' : 'k15') + ' f2', { rx: 10, 'stroke-width': acc ? 2.2 : 1.6 });
+    T(s, x + 16, y + 30, t, 'vals b' + (acc ? ' tacc' : ''));
+    (Array.isArray(sub) ? sub : [sub]).forEach((u, i) => T(s, x + 16, y + 52 + i * 18, u, 'labs'));
+  };
+  const wire = (d, label, lx, ly, o) => {
+    o = o || {};
+    PA(s, d, (o.acc ? 'a' : 'k15') + (o.dash ? ' dash' : ''), { 'marker-end': arr(o.acc), 'stroke-width': o.acc ? 2.6 : 1.6 });
+    if (label) T(s, lx, ly, label, 'labs mid ko' + (o.acc ? ' tacc' : ' lab-i'));
+  };
+  T(s, 96, 270, 'DATA', 'lab');
+  // wires first
+  wire('M380,340 H520', 'EVENTS', 450, 334);
+  wire('M780,340 H920', 'EVERY 2 MIN', 850, 334, { acc: true });
+  wire('M380,470 H520', 'PHOTO', 450, 464);
+  wire('M780,470 H920', 'SECRET ADDRESS', 850, 464);
+  wire('M380,600 H920', 'HTTPS · CLOUDFLARE ACCESS', 650, 594);
+  wire('M1240,470 H1380', 'HTTPS', 1310, 464, { acc: true });
+  wire('M1600,470 H1660', '', 0, 0, { acc: true });
+  wire('M1660,560 C 1560,640 1340,660 1244,600', 'HEARTBEAT · TEMP', 1450, 650, { dash: true });
+  wire('M1080,640 V700 H250 V646', 'ALERTS → NTFY ON A PHONE', 700, 694, { dash: true });
+  blk(120, 300, 260, 80, 'Phone · Calendar', 'ADD EVENTS AS USUAL');
+  blk(120, 430, 260, 80, 'Phone · Mail', 'EMAIL A PHOTO');
+  blk(120, 560, 260, 80, 'Phone · Homeboard page', 'PHOTOS · NOTES · SETTINGS');
+  blk(520, 300, 260, 80, 'Google Calendar API', 'SHARED TO A SERVICE ACCOUNT');
+  blk(520, 430, 260, 80, 'Email Routing', 'ALLOWLISTED SENDERS');
+  R(s, 920, 300, 320, 340, 'a f2', { rx: 12, 'stroke-width': 2.4 });
+  T(s, 940, 336, 'Cloudflare Worker', 'val b tacc');
+  [['CRON', 'CALENDARS EVERY 2 MIN'], ['D1', 'EVENTS · SETTINGS · HEALTH'], ['R2', 'PHOTOS AT 1280 × 800'], ['ACCESS', 'PHONE PAGE LOGIN'], ['ALERTS', 'STALE · OFFLINE · HOT']].forEach(([k, v], i) => {
+    const y = 372 + i * 52;
+    R(s, 940, y, 280, 40, 'k1 f1', { rx: 6 });
+    T(s, 954, y + 25, k, 'labs lab-i'); T(s, 1030, y + 25, v, 'labs');
+  });
+  blk(1380, 430, 220, 80, 'Home router', ['IOT WI-FI ONLY', 'VENDOR HOSTS BLOCKED']);
+  R(s, 1660, 380, 170, 180, 'k f2', { rx: 12 });
+  R(s, 1674, 394, 142, 96, 'k1 f1', { rx: 4 });
+  miniUI(s, 1680, 400, 130);
+  T(s, 1674, 516, 'The frame', 'vals b');
+  T(s, 1674, 536, 'KIOSK · WEBVIEW 106', 'labs');
+  T(s, 1674, 552, 'POLLS EVERY 30 S', 'labs');
+  // timing callout
+  R(s, 1380, 280, 450, 70, 'a f1', { rx: 10, 'stroke-width': 1.8 });
+  T(s, 1400, 312, 'A phone edit reaches the fridge in', 'vals');
+  T(s, 1400, 338, '≈ 30 s – 2 min', 'serif', { style: 'font-size:30px' });
+
+  // Power
+  T(s, 96, 772, 'POWER', 'lab');
+  const py = 822;
+  blk(120, py - 40, 220, 80, 'Wall outlet', '120 V AC · IN THE CABINET');
+  blk(470, py - 40, 220, 80, 'USB-A charger', '5 V · 2 A');
+  blk(820, py - 40, 260, 80, 'USB-A → C cable', '10 FT · IN A CORD COVER');
+  wire(`M340,${py} H470`, '', 0, 0, { dash: true });
+  wire(`M690,${py} H820`, '', 0, 0, { dash: true });
+  wire(`M1080,${py} H1745 V562`, '5 V', 1420, 816, { dash: true });
+  T(s, 1757, 690, 'NO BATTERY', 'labs tacc'); T(s, 1757, 706, 'NOTHING', 'labs'); T(s, 1757, 722, 'TO SWELL', 'labs');
+  // legend
+  const lx = 120, ly = 912;
+  L(s, lx, ly, lx + 40, ly, 'k15'); T(s, lx + 52, ly + 4, 'DATA, HTTPS', 'labs');
+  L(s, lx, ly + 24, lx + 40, ly + 24, 'k15 dash'); T(s, lx + 52, ly + 28, 'POWER · TELEMETRY', 'labs');
+  L(s, lx + 240, ly, lx + 280, ly, 'a'); T(s, lx + 292, ly + 4, 'THE 2-MINUTE PATH', 'labs tacc');
+  frame(s, 'SYSTEM SCHEMATIC', 'HB-HW-05');
+}
+
+const builders = [sheet1, sheet2, sheet3, sheet4, sheet5];
+if (ONLY) builders[Math.max(0, Math.min(4, Number(ONLY) - 1))]();
+else builders.forEach(b => b());
+
+// Draw-on animation for screen-recorded B-roll: strokes draw in order, fills and type follow.
+if (ANIM) {
+  document.fonts.ready.then(() => {
+    document.querySelectorAll('svg').forEach(svg => {
+      const strokes = [...svg.querySelectorAll('line, path, rect, circle, polygon, polyline')]
+        .filter(el => !el.closest('defs') && /\b(k|k15|k1|h|a)\b/.test(el.getAttribute('class') || ''));
+      const n = strokes.length;
+      // CSS keyframes (not transitions) so the animation starts without waiting on a later frame.
+      strokes.forEach((el, i) => {
+        const dashed = /\b(dash|dot|cl)\b/.test(el.getAttribute('class') || '');
+        const delay = ((i / n) * 2.6).toFixed(3);
+        const len = el.getTotalLength ? el.getTotalLength() : 0;
+        if (dashed || !len) { el.style.animation = `hb-fade .6s ease ${delay}s both`; return; }
+        el.style.strokeDasharray = `${len} ${len}`;
+        el.style.strokeDashoffset = len;
+        let anim = `hb-draw 1.4s cubic-bezier(.6,0,.2,1) ${delay}s forwards`;
+        if (getComputedStyle(el).fill !== 'none') anim += `, hb-fill .8s ease ${(+delay + 1).toFixed(3)}s both`;
+        el.style.animation = anim;
+      });
+      [...svg.querySelectorAll('text')].forEach((t, i, all) => {
+        t.style.animation = `hb-fade .7s ease ${(.8 + (i / all.length) * 2.4).toFixed(3)}s both`;
+      });
+    });
+  });
+}
+</script>
+</body>
+</html>

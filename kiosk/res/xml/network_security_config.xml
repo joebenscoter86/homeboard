@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleartext only to 127.0.0.1, where the bundled site (KIOSK_SITE) is answered inside the APK.
+     Every other http URL is blocked (ERR_CLEARTEXT_NOT_PERMITTED): on the Wi-Fi anyone could answer
+     for it, and the bridge would trust that origin if it were the saved URL. BridgePolicy.kioskUrl
+     refuses to save one, too.
+
+     User-installed CAs stay trusted. Targeting SDK 24+ drops them by default, but the frame needs
+     them: Cloudflare's chain reaches Android 8.1 through a GlobalSign cross-signature that expires
+     on 2028-01-28, and the plan is to add current GTS and ISRG roots to the user store before then
+     without a /system write (PRD, Certificates; docs/research/07). It also keeps Android 6's
+     behaviour on 7 and up, for frames whose system store lacks ISRG Root X1. The cost: anyone who
+     can add a user CA (from Settings, which the two-finger menu opens, or as root) can intercept
+     the display's traffic. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="user" />
+    </trust-anchors>
+  </base-config>
+  <!-- Inherits the trust anchors above. -->
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">127.0.0.1</domain>
+  </domain-config>
+</network-security-config>

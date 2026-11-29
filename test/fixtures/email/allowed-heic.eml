@@ -1,0 +1,23 @@
+From: Alex Example <alex@example.com>
+To: Family Fridge <fridge-k3x9q2m7ab@example.com>
+Subject: Straight from my phone
+Date: Thu, 22 Oct 2026 14:05:09 -0700
+Message-ID: <synthetic-0002@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_Part_synthetic_0002"
+
+------=_Part_synthetic_0002
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Sent as a HEIC.
+
+------=_Part_synthetic_0002
+Content-Type: image/heic; name="IMG_0001.HEIC"
+Content-Disposition: attachment; filename="IMG_0001.HEIC"
+Content-Transfer-Encoding: base64
+
+AAAAGGZ0eXBoZWljAAAAAG1pZjFoZWljc3ludGhldGljLWhlaWMtcGF5bG9hZC1mb3ItdGVzdHMt
+b25seQ==
+
+------=_Part_synthetic_0002--

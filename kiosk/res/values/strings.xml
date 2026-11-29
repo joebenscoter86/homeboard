@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Homeboard</string>
+    <string name="navigation_label">Homeboard navigation</string>
+    <string name="navigation_description">Shows floating Back and Dashboard buttons outside Homeboard, for frames without a navigation bar. Drag the dots to move the buttons. Does not read screen content.</string>
+</resources>

@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "strict": true, "skipLibCheck": true, "resolveJsonModule": true,
+    "isolatedModules": true, "noEmit": true, "jsx": "react-jsx", "jsxImportSource": "preact",
+    "types": ["node"]
+  },
+  "include": ["test", "scripts", "vite.config.ts", "vitest.config.ts"]
+}

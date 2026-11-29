@@ -1,0 +1,33 @@
+Return-Path: <stranger@example.net>
+From: Alex Example <alex@example.com>
+To: Family Fridge <fridge-k3x9q2m7ab@example.com>
+Subject: You have won
+Date: Thu, 22 Oct 2026 14:05:09 -0700
+Message-ID: <synthetic-0003@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_Part_synthetic_0003"
+
+------=_Part_synthetic_0003
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+This claims to be from an allowed sender.
+
+------=_Part_synthetic_0003
+Content-Type: image/jpeg; name="prize.jpg"
+Content-Disposition: attachment; filename="prize.jpg"
+Content-Transfer-Encoding: base64
+
+/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4p
+LSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09P
+T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wgARCAAwAEADASIA
+AhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAwYF/8QAGQEBAQADAQAAAAAAAAAAAAAABAEAAgUD
+/9oADAMBAAIQAxAAAAHPUlT6swsfGUlNWYWPZdSXs6swsfGUlNWYWPZdSXs6swsfGUlNWYWPf//E
+ABUQAQEAAAAAAAAAAAAAAAAAAAAB/9oACAEBAAEFAoiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiP/E
+ABQRAQAAAAAAAAAAAAAAAAAAADD/2gAIAQMBAT8BT//EABURAQEAAAAAAAAAAAAAAAAAAAAC/9oA
+CAECAQE/AaUpSlKUpSlP/8QAFBABAAAAAAAAAAAAAAAAAAAAUP/aAAgBAQAGPwJD/8QAFBABAAAA
+AAAAAAAAAAAAAAAAUP/aAAgBAQABPyFAAAAAAAAD/9oADAMBAAIAAwAAABBalehalehalej/xAAU
+EQEAAAAAAAAAAAAAAAAAAAAw/9oACAEDAQE/EE//xAAUEQEAAAAAAAAAAAAAAAAAAAAw/9oACAEC
+AQE/EE//AP/EABUQAQEAAAAAAAAAAAAAAAAAADBB/9oACAEBAAE/EJD/ACH+Q/yH+Q/yH/8A/9k=
+
+------=_Part_synthetic_0003--

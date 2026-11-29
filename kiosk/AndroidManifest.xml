@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.homeboard.kiosk">
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Night mode: the 2 s wake lock that turns the screen back on, and Settings.System brightness
+       (brightness-zero; WRITE_SETTINGS is granted with appops, see the README). -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+  <!-- Optional; only used if granted with adb (see kiosk README). -->
+  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
+  <!-- usesCleartextTraffic="false" agrees with network_security_config.xml. On Android 7 and up
+       the config replaces this attribute (and allows 127.0.0.1). Android 6 has no per-host config,
+       so there it blocks cleartext to every host; the bundled site at 127.0.0.1:8765 is answered by
+       shouldInterceptRequest, not the network (not yet tried on an Android 6 frame). -->
+  <application
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:hardwareAccelerated="true"
+      android:allowBackup="false"
+      android:usesCleartextTraffic="false"
+      android:networkSecurityConfig="@xml/network_security_config"
+      android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+    <service android:name=".NavigationService"
+        android:label="@string/navigation_label"
+        android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data android:name="android.accessibilityservice"
+          android:resource="@xml/navigation_service" />
+    </service>
+    <!-- Night mode: force-lock only, for the screen-sleep strategy. Inactive until activated (README). -->
+    <receiver android:name=".ScreenAdmin"
+        android:permission="android.permission.BIND_DEVICE_ADMIN"
+        android:exported="true">
+      <meta-data android:name="android.app.device_admin" android:resource="@xml/screen_admin" />
+      <intent-filter>
+        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+      </intent-filter>
+    </receiver>
+    <!-- The morning alarm from Darkness.goDark; reached only by the kiosk's own PendingIntent. -->
+    <receiver android:name=".WakeReceiver" android:exported="false" />
+    <!-- Exported (launcher and Home), so any app can start it: it reads nothing from an intent.
+         No VIEW filter, so the kiosk is not a browser for other apps' links. -->
+    <activity
+        android:name=".MainActivity"
+        android:launchMode="singleTask"
+        android:screenOrientation="sensorLandscape"
+        android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity>
+    <!-- Every setting and test extra (url, debug, home, dark_order, ...), from ADB only. DUMP is
+         held by the ADB shell; an ordinary app isn't granted it without ADB (pm grant). Shows
+         nothing, finishes at once, and hands the extras to MainActivity in-process. -->
+    <activity
+        android:name=".ConfigActivity"
+        android:permission="android.permission.DUMP"
+        android:exported="true"
+        android:theme="@android:style/Theme.NoDisplay"
+        android:taskAffinity=""
+        android:excludeFromRecents="true"
+        android:noHistory="true" />
+    <!-- Off by default so installing the kiosk doesn't bring up a Home chooser. ConfigActivity's
+         "home" extra turns it on; see MainActivity's class comment. -->
+    <activity-alias
+        android:name=".Home"
+        android:targetActivity=".MainActivity"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.HOME" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

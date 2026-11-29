@@ -1,0 +1,45 @@
+{
+  "_about": "Demo data for local development and the repo's screenshots (docs/PRD.md section 18.2). Everything here is made up. `npm run seed:dev` loads it into the LOCAL database and bucket only. Events sit on days counted from today, in the household's time zone: day 0 is today.",
+  "people": [
+    { "id": "demo-alex", "name": "Alex", "initial": "A", "color": "#4fb3a9", "sort": 0 },
+    { "id": "demo-sam", "name": "Sam", "initial": "S", "color": "#f08a6c", "sort": 1 }
+  ],
+  "calendars": [
+    { "id": "demo-family-cal", "kind": "ics", "source": "demo-family", "label": "Demo family", "role": "events" },
+    { "id": "demo-filming-cal", "kind": "ics", "source": "demo-filming", "label": "Demo filming", "role": "filming" }
+  ],
+  "events": [
+    { "key": "trash", "day": 0, "title": "Trash and recycling out tonight", "allDay": true, "people": ["demo-sam"] },
+    { "key": "pilates", "day": 0, "start": "06:30", "end": "07:15", "title": "Pilates", "people": ["demo-sam"] },
+    { "key": "car-service", "day": 0, "start": "09:00", "end": "10:00", "title": "Car in for service", "location": "123 Example St", "people": ["demo-alex"] },
+    { "key": "lunch", "day": 0, "start": "12:00", "end": "13:00", "title": "Lunch with a friend", "people": ["demo-sam"] },
+    { "key": "dentist", "day": 0, "start": "15:00", "end": "15:45", "title": "Dentist", "people": ["demo-sam"] },
+    { "key": "late-meeting", "day": 0, "start": "17:30", "end": "19:00", "busy": true, "people": ["demo-alex"] },
+
+    { "key": "camping", "day": 1, "days": 3, "title": "Camping trip", "allDay": true, "people": ["demo-alex", "demo-sam"] },
+    { "key": "haircut", "day": 1, "start": "12:15", "end": "13:00", "title": "Haircut", "people": ["demo-alex"] },
+    { "key": "private-appointment", "day": 1, "start": "14:00", "end": "15:00", "busy": true, "people": ["demo-sam"] },
+    { "key": "dinner-neighbors", "day": 1, "start": "19:00", "end": "21:00", "title": "Dinner with the neighbors", "people": ["demo-alex", "demo-sam"] },
+
+    { "key": "market", "day": 2, "start": "08:00", "end": "09:00", "title": "Farmers market", "people": ["demo-sam"] },
+    { "key": "soccer", "day": 2, "start": "09:30", "end": "10:30", "title": "Soccer practice", "location": "Field 3", "people": ["demo-alex"] },
+    { "key": "pumpkin-patch", "day": 2, "start": "11:00", "end": "13:00", "title": "Pumpkin patch with the cousins and half the neighborhood", "people": ["demo-alex", "demo-sam"] },
+    { "key": "piano", "day": 2, "start": "14:00", "end": "14:45", "title": "Piano lesson", "people": ["demo-alex"] },
+    { "key": "birthday", "day": 2, "start": "15:30", "end": "17:00", "title": "Birthday party", "location": "456 Sample Ave", "people": ["demo-alex", "demo-sam"] },
+    { "key": "groceries", "day": 2, "start": "17:15", "end": "18:00", "title": "Grocery run", "people": ["demo-sam"] },
+    { "key": "movie", "day": 2, "start": "19:30", "end": "21:30", "title": "Movie night", "people": ["demo-alex", "demo-sam"] },
+
+    { "key": "conference", "day": 4, "start": "16:00", "end": "16:30", "title": "Parent-teacher conference", "people": ["demo-alex", "demo-sam"] },
+    { "key": "book-club", "day": 6, "start": "19:00", "end": "21:00", "title": "Book club", "people": ["demo-sam"] },
+    { "key": "road-trip", "day": 10, "days": 2, "title": "Visit family", "allDay": true, "people": ["demo-alex", "demo-sam"] },
+    { "key": "checkup", "day": 15, "start": "10:30", "end": "11:30", "title": "Checkup", "people": ["demo-alex"] },
+    { "key": "holiday-dinner", "day": 22, "start": "17:00", "end": "20:00", "title": "Holiday dinner", "people": ["demo-alex", "demo-sam"] }
+  ],
+  "notes": [
+    { "id": "demo-note", "text": "Dinner is in the oven. Just reheat at 350.", "author": "Sam", "minutesAgo": 20 }
+  ],
+  "photos": [
+    { "id": "demo-landscape", "file": "test/fixtures/1280x800.jpg" },
+    { "id": "demo-portrait", "file": "test/fixtures/portrait-600x800.jpg" }
+  ]
+}

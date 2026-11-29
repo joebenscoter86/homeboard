@@ -1,0 +1,40 @@
+// Which screen the fridge shows, from when it was last touched and last approached: Home or one of
+// its views, the photo slideshow, the dim clock for a visitor at night, or nothing. Pure, so the
+// timings (2 min back to Home, 5 min to photos, 60 s of night light) are tested without a screen.
+import type { DisplayConfig } from '@shared/types';
+import type { BrightnessPlan } from './brightness';
+
+export type Mode = 'interactive' | 'photos' | 'night-dark' | 'night-wake';
+export type View = 'home' | 'week' | 'month' | 'add';
+
+export interface ModeInput {
+  /** Server time, ms. Every stamp below is server time too, taken when the event arrived. */
+  nowMs: number;
+  lastTouchMs: number;
+  lastPresenceMs: number;
+  plan: BrightnessPlan;
+  photoCount: number;
+  idle: DisplayConfig['idle'];
+  nightWakeMs: number;
+  /** The view the screen is on, as it was left. */
+  view: View;
+}
+
+/**
+ * The mode and the view for `s`.
+ * - At night (the plan is dark) it is dark, except for `nightWakeMs` after a touch or someone being
+ *   seen, when it is `night-wake`. Nothing else shows at night, and the view is Home again by day.
+ * - By day it is `photos` once it has been `photoAfterMs` since the last touch and the last
+ *   sighting, if there are photos to show; otherwise `interactive`.
+ * - The view goes back to `home` `homeAfterMs` after the last touch. A sighting does not count:
+ *   someone walking past is no reason to keep the month open.
+ */
+export function nextMode(s: ModeInput): { mode: Mode; view: View } {
+  const lastActiveMs = Math.max(s.lastTouchMs, s.lastPresenceMs);
+
+  if (s.plan.kind === 'dark') {
+    return { mode: s.nowMs - lastActiveMs < s.nightWakeMs ? 'night-wake' : 'night-dark', view: 'home' };
+  }
+  if (s.photoCount > 0 && s.nowMs - lastActiveMs >= s.idle.photoAfterMs) return { mode: 'photos', view: 'home' };
+  return { mode: 'interactive', view: s.nowMs - s.lastTouchMs >= s.idle.homeAfterMs ? 'home' : s.view };
+}

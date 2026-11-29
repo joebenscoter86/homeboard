@@ -1,0 +1,22 @@
+# Workers Assets headers (https://developers.cloudflare.com/workers/static-assets/headers/). Vite
+# copies this file to dist/_headers. The two pages are the only HTML, so each gets its own block,
+# and no path is in both (a header named twice would be sent as a comma-joined pair).
+#
+# The bare /app and /display are not listed: wrangler drops a path line with no headers of its own,
+# and the splat rules cover the pages (the HTML is served under /app/ and /display/).
+#
+# The display's policy is also in a <meta> in web/display/index.html (the page keeps it even where
+# this file is not served); `frame-ancestors` can only come from here. test/web/csp.test.ts keeps the
+# two in step.
+
+/app/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+
+/display/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

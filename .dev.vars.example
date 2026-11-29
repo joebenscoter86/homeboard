@@ -1,0 +1,16 @@
+# Copy to .dev.vars (gitignored) for local `wrangler dev`. For production, set the secrets with
+# `wrangler secret put <NAME>`. Real values never go in git.
+
+# Service-account key JSON for Google Calendar, pasted as one line.
+GOOGLE_SA_KEY_JSON=<service-account-key-json-on-one-line>
+
+# ntfy topic that frame-health alerts are posted to. Treat the topic name as a secret.
+ALERT_NTFY_TOPIC=<your-ntfy-topic>
+
+# Local only: 1 skips the Cloudflare Access check on /api/app/* for requests to localhost, 127.0.0.1 or
+# [::1]. Any other hostname still needs Access, but never set this in production.
+DEV_BYPASS_ACCESS=1
+
+# Optional. Comma-separated emails; when set, only these (case-insensitive) pass the phone API even if
+# the Access policy lets others in. Leave unset to trust the Access policy alone. A var or a secret.
+# ACCESS_ALLOWED_EMAILS=parent1@example.com,parent2@example.com
