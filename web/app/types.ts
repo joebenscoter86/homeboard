@@ -97,4 +97,8 @@ export interface Settings {
   photoSenders: string[];
   /** The secret address photos are emailed to; null while email-in is off. Only POST /photo-address sets one. */
   photoAddress: string | null;
+  /** The number notes are texted to (E.164); null while texting is off. */
+  smsNumber: string | null;
+  /** Who may text a note: E.164 phone and the name the byline shows. */
+  smsSenders: { phone: string; name: string }[];
 }

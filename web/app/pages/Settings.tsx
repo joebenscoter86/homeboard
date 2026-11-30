@@ -211,6 +211,66 @@ function SendersForm({ senders }: { senders: string[] }) {
   );
 }
 
+type SmsSender = SettingsData['smsSenders'][number];
+
+/**
+ * Text a note: the household's Telnyx number, then the phones allowed to text it (with the name the
+ * byline shows). Two forms, each saved on its own. The server normalizes phones, so the boxes show its answer.
+ */
+function TextANote({ number, senders }: { number: string | null; senders: SmsSender[] }) {
+  const [numberText, setNumberText] = useState(number ?? '');
+  const [rows, setRows] = useState<SmsSender[]>(senders);
+
+  const setRow = (index: number, change: Partial<SmsSender>) =>
+    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
+
+  return (
+    <>
+      <SettingForm
+        title="Text a note"
+        hint="The number notes are texted to, with the country code, such as +15550100000. Leave it empty to turn texting off."
+        button="Save number"
+        savedText="Number saved."
+        onSave={async () => {
+          setNumberText((await saveSetting<string | null>('smsNumber', numberText.trim() === '' ? null : numberText.trim())) ?? '');
+        }}
+      >
+        <label class="field">
+          Number notes are texted to
+          <input type="tel" inputMode="tel" value={numberText} autoComplete="off" placeholder="+15550100000" onInput={(e) => setNumberText(e.currentTarget.value)} />
+        </label>
+      </SettingForm>
+      <SettingForm
+        title="Who can text a note"
+        hint="Only these numbers can put a note on the fridge. Texts from any other number are ignored."
+        button="Save texters"
+        savedText="Texters saved."
+        onSave={async () => {
+          const filled = rows.filter((row) => row.phone.trim() !== '' || row.name.trim() !== '');
+          setRows(await saveSetting('smsSenders', filled));
+        }}
+      >
+        {rows.map((row, i) => (
+          <div class="pair" key={i}>
+            <label class="field">
+              {`Phone ${i + 1}`}
+              <input type="tel" inputMode="tel" value={row.phone} autoComplete="off" placeholder="+15550100001" onInput={(e) => setRow(i, { phone: e.currentTarget.value })} />
+            </label>
+            <label class="field">
+              {`Name ${i + 1}`}
+              <input type="text" value={row.name} maxLength={20} autoComplete="off" placeholder="Alex" onInput={(e) => setRow(i, { name: e.currentTarget.value })} />
+            </label>
+            <button type="button" class="btn small" onClick={() => setRows((current) => current.filter((_, j) => j !== i))}>
+              {`Remove sender ${i + 1}`}
+            </button>
+          </div>
+        ))}
+        <button type="button" class="btn small" onClick={() => setRows((current) => [...current, { phone: '', name: '' }])}>Add sender</button>
+      </SettingForm>
+    </>
+  );
+}
+
 function FilmingNamesForm({ names }: { names: string[] }) {
   const [text, setText] = useState(names.join('\n'));
 
@@ -289,6 +349,7 @@ export function Settings() {
           <TimezoneForm timezone={settings.timezone} />
           <PhotoAddress address={settings.photoAddress} onChange={(photoAddress) => setData((s) => s && { ...s, photoAddress })} />
           <SendersForm senders={settings.photoSenders} />
+          <TextANote number={settings.smsNumber} senders={settings.smsSenders} />
           <FilmingNamesForm names={settings.filmingNames} />
         </>
       )}
