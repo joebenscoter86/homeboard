@@ -77,9 +77,10 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
   let wasLive = clock.isLive();
   let touchedSinceIdle = false;
   let photosPinned = false;
-  // At night, a tap on the night clock opens Home (PRD 11 kept the night to the clock, which left
-  // no way back to the board after 22:30). It stays open while it is touched, and closes
-  // `homeAfterMs` after the last touch, or in the morning.
+  // At night, a tap on the night clock opens the board: the texted notes and tomorrow, which is what
+  // someone at the fridge at night has come to read (PRD 11 kept the night to the clock, which left no
+  // way back after 22:30). A touch on it opens Home, as by day. Either stays open while it is touched,
+  // and closes `homeAfterMs` after the last touch, or in the morning.
   let nightOpen = false;
   let epoch = 0;
   let view: View = 'home';
@@ -116,7 +117,8 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
     const dark = plan.kind === 'dark';
     if (nightOpen && (!dark || nowMs - lastTouch >= config.idle.homeAfterMs)) {
       nightOpen = false;
-      if (dark) photosPinned = false;
+      // The board pinned at night is not pinned into the day: in the morning someone walking up ends it.
+      photosPinned = false;
     }
     if (dark && !nightOpen) photosPinned = false;
     const next = nextMode({
@@ -130,7 +132,7 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
       view,
       nightOpen,
     });
-    // The Photos button pressed on a Home opened at night: the board, until it closes.
+    // The board opened at night, by the tap on the clock or the Photos button: until it closes.
     if (nightOpen && photosPinned) next.mode = 'photos';
     view = next.view;
     if (touchedSinceIdle && nowMs - lastTouch >= config.idle.homeAfterMs) {
@@ -232,11 +234,13 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
     evaluate,
     touch() {
       const wakes = snap.mode !== 'interactive';
-      // A tap on the night clock opens Home; one on the dark screen only wakes the clock.
-      if (snap.mode === 'night-wake') nightOpen = true;
+      // A tap on the night clock opens the board; one on the dark screen only wakes the clock, and
+      // one on the board (by day or night) opens Home.
+      const opensBoard = snap.mode === 'night-wake';
+      if (opensBoard) nightOpen = true;
       lastTouch = clock.now();
       touchedSinceIdle = true;
-      photosPinned = false;
+      photosPinned = opensBoard;
       evaluate();
       return wakes;
     },
