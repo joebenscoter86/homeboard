@@ -73,4 +73,22 @@ describe('boardAgenda', () => {
     expect(ids(r.today)).toEqual([tonight.id]);
     expect(ids(r.tomorrow)).toEqual([sunMorning.id, sunLate.id]);
   });
+
+  it('keeps a zero-length or unreadable-end event until its start has passed', () => {
+    const reminder = event({ start: '2026-10-22T22:00:00Z', end: '2026-10-22T22:00:00Z' }); // 15:00, no length
+    const broken = event({ start: '2026-10-22T23:00:00Z', end: 'not a time' });
+    const pastReminder = event({ start: '2026-10-22T16:00:00Z', end: '2026-10-22T16:00:00Z' });
+    const pastBroken = event({ start: '2026-10-22T15:00:00Z', end: 'not a time' });
+    const r = boardAgenda([pastReminder, pastBroken, reminder, broken], opts);
+    expect(ids(r.today)).toEqual([reminder.id, broken.id]);
+  });
+
+  it('lists an event running past midnight once, but a multi-day all-day event on each day', () => {
+    const overnight = event({ start: '2026-10-23T05:00:00Z', end: '2026-10-23T11:00:00Z' }); // 22:00 to 04:00
+    const trip = event({ allDay: true, start: '2026-10-22', end: '2026-10-24' });
+    const r = boardAgenda([overnight, trip], opts);
+    expect(ids(r.today)).toEqual([trip.id, overnight.id]);
+    expect(ids(r.tomorrow)).toEqual([trip.id]);
+    expect(r.more).toBe(0);
+  });
 });
