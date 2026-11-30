@@ -39,6 +39,13 @@ describe('textSizeClass', () => {
     expect(textSizeClass('x'.repeat(140))).toBe('sticky-s');
     expect(textSizeClass('😀'.repeat(20))).toBe('sticky-l');
   });
+
+  it('pins the breakpoints measured in Chrome (40 and 90 code points)', () => {
+    expect(textSizeClass('x'.repeat(40))).toBe('sticky-l');
+    expect(textSizeClass('x'.repeat(41))).toBe('sticky-m');
+    expect(textSizeClass('x'.repeat(90))).toBe('sticky-m');
+    expect(textSizeClass('x'.repeat(91))).toBe('sticky-s');
+  });
 });
 
 describe('StickyNote', () => {
@@ -116,6 +123,25 @@ describe('sticky styles', () => {
       expect(body).not.toMatch(/shadow/);
     }
     expect(css.match(/\.sticky\s*\{[^}]*\}/)![0]).not.toMatch(/box-shadow/);
+  });
+
+  it('keeps the byline out of the clipped area: text shrinks to the room left, the byline is pinned', () => {
+    const board = css.match(/\.sticky-board\s*\{[^}]*\}/)![0];
+    expect(board).toMatch(/display:\s*flex/);
+    expect(board).toMatch(/flex-direction:\s*column/);
+    expect(board).toMatch(/height:\s*190px/);
+    const text = css.match(/\.sticky-board \.sticky-text\s*\{[^}]*\}/)![0];
+    expect(text).toMatch(/flex:\s*1\b/);
+    expect(text).toMatch(/min-height:\s*0\b/);
+    expect(text).toMatch(/overflow:\s*hidden/);
+    expect(css.match(/\.sticky-board \.byline\s*\{[^}]*\}/)![0]).toMatch(/flex:\s*none/);
+  });
+
+  it('pins the text sizes that were measured to fit a 140-character note on the board', () => {
+    const size = (cls: string) => Number(css.match(new RegExp(`\\.${cls} \\.sticky-text\\s*\\{\\s*font-size:\\s*(\\d+)px`))![1]);
+    expect(size('sticky-l')).toBe(28);
+    expect(size('sticky-m')).toBe(22);
+    expect(size('sticky-s')).toBe(18);
   });
 
   it('loads the handwriting font from the bundle', () => {

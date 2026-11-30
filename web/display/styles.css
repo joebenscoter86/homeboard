@@ -159,16 +159,20 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   padding: 12px 16px 10px; border-radius: 3px; color: #2b2620;
 }
 .sticky-home { width: 100%; min-height: 96px; }
-.sticky-board { width: 190px; height: 190px; padding: 14px 14px 10px; }
+/* The board paper is a fixed square. The text takes the room the byline leaves and clips there, so
+   an over-long note loses its last line of text, never its byline. */
+.sticky-board { display: flex; flex-direction: column; width: 190px; height: 190px; padding: 10px 12px 8px; }
+.sticky-board .sticky-text { flex: 1; min-height: 0; overflow: hidden; }
+.sticky-board .byline { flex: none; }
 .paper-0 { background: #fff2a8; }
 .paper-1 { background: #ffd1dc; }
 .paper-2 { background: #c9ecc9; }
 .paper-3 { background: #c6e2f7; }
-.sticky-text { font-family: "Caveat", "Segoe Print", cursive; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
-.sticky-l .sticky-text { font-size: 34px; }
-.sticky-m .sticky-text { font-size: 27px; }
-.sticky-s .sticky-text { font-size: 21px; }
-.sticky .byline { margin-top: 6px; font-size: 14px; color: #5a5147; }
+.sticky-text { font-family: "Caveat", "Segoe Print", cursive; font-weight: 600; line-height: 1; overflow-wrap: anywhere; }
+.sticky-l .sticky-text { font-size: 28px; }
+.sticky-m .sticky-text { font-size: 22px; }
+.sticky-s .sticky-text { font-size: 18px; }
+.sticky .byline { margin-top: 4px; font-size: 14px; color: #5a5147; }
 /* Once only, when a note arrives while the page is running. */
 .sticky-arrived { animation: stick 0.5s ease-out both; animation-iteration-count: 1; }
 @keyframes stick {
