@@ -142,8 +142,8 @@ git config core.hooksPath .githooks
 
 The family keeps using Google Calendar on their phones. Each calendar is shared with a Google service
 account, so there's no login to expire. A Cloudflare Worker reads those calendars every 2 minutes and
-caches the events in D1. Photos come in by email or from the phone page, and notes by text message or the phone page, sized to fit 1280×800, and
-live in R2. The frame runs a small kiosk app, a fork of Wes's Home HQ, as its Home screen. The kiosk
+caches the events in D1. Photos come in by email or from the phone page, sized to fit 1280×800, and
+live in R2. Notes come in by text message or from the phone page. The frame runs a small kiosk app, a fork of Wes's Home HQ, as its Home screen. The kiosk
 shows one page, `/display`, which asks the Worker for fresh data every 30 s using its device token.
 The page owns the brightness plan and calls the kiosk's bridge to set the backlight to 0 at night.
 The fridge can add an event to a shared Family calendar, but it never edits or deletes. The phone
