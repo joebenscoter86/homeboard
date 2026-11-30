@@ -371,8 +371,9 @@ it. Tell your human, and keep the sender list short.
 **What Telnyx costs, and what its Trial account does.** A local number costs about $1 a month.
 - A **Trial** account accepts texts from only one phone: the one verified at sign-up. Texts from any
   other number are dropped silently, with no error anywhere. One sender is fine on Trial.
-- **Two or more senders need a Paid account.** Upgrading means two-factor sign-in, a verified mobile
-  number, a service address and a card payment.
+- **Two or more senders need a Paid account.** When this was written, upgrading made Telnyx ask
+  for two-factor sign-in, a verified mobile number, a service address and a card payment. That may
+  change.
 - A Trial number is taken back **after 30 days** unless the account is upgraded.
 
 Steps, in order:
@@ -409,8 +410,8 @@ Steps, in order:
    the sender are entered with their country code; the profile's webhook URL is exact; on Trial,
    the sender is the account's one verified phone; the Worker was redeployed after step 5.
 
-The fridge checks for new notes every 3 seconds, one small database read each time: about 28,800
-requests a day. That's why a texted note shows quickly.
+The fridge checks for new notes every 3 seconds, one small database read each time, while the
+screen is on and not dark at night. That's up to about 28,800 requests a day. That's why a texted note shows quickly.
 
 To turn texting off, remove `TELNYX_PUBLIC_KEY` and deploy again: the route answers 404. To cut off
 one person, remove them from **Who can text a note**.
