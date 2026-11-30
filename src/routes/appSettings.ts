@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { DEFAULT_SETTINGS, getSettings, setSetting, SettingsValidationError, tidyLocation } from '../db/settings';
 import { domainOf, newPhotoAddress, parseDomain } from '../email/address';
 import type { AppEnv } from '../env';
+import { normalizePhone } from '../shared/phone';
 import { NOT_AN_OBJECT, readObject } from './input';
 
 /**
@@ -14,6 +15,28 @@ import { NOT_AN_OBJECT, readObject } from './input';
 function tidySenders(value: unknown): unknown {
   if (!Array.isArray(value) || value.some((sender) => typeof sender !== 'string')) return value;
   return (value as string[]).map((sender) => sender.trim().toLowerCase()).filter((sender) => sender !== '');
+}
+
+/**
+ * Texting senders are saved with the phone as E.164 and the name trimmed. A sender whose phone does
+ * not normalize, or anything that is not a list of senders, is left as it is, for `setSetting` to refuse.
+ */
+function tidySmsSenders(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((sender) => {
+    if (typeof sender !== 'object' || sender === null || Array.isArray(sender)) return sender;
+    const { phone, name } = sender as Record<string, unknown>;
+    return {
+      ...sender,
+      phone: typeof phone === 'string' ? (normalizePhone(phone) ?? phone) : phone,
+      name: typeof name === 'string' ? name.trim() : name,
+    };
+  });
+}
+
+/** The texting number as E.164, or as it is (for `setSetting` to refuse) when it is not a number. */
+function tidySmsNumber(value: unknown): unknown {
+  return typeof value === 'string' ? (normalizePhone(value) ?? value) : value;
 }
 
 export const appSettingsRoutes = new Hono<AppEnv>();
@@ -46,7 +69,12 @@ appSettingsRoutes.put('/:key', async (c) => {
     return c.json({ error: 'photoAddress is made by POST /api/app/settings/photo-address' }, 400);
   }
 
-  const value = key === 'photoSenders' ? tidySenders(body.value) : key === 'location' ? tidyLocation(body.value) : body.value;
+  const value =
+    key === 'photoSenders' ? tidySenders(body.value)
+    : key === 'location' ? tidyLocation(body.value)
+    : key === 'smsSenders' ? tidySmsSenders(body.value)
+    : key === 'smsNumber' ? tidySmsNumber(body.value)
+    : body.value;
   try {
     await setSetting(c.env.DB, key, value);
   } catch (err) {

@@ -17,6 +17,8 @@ describe('getSettings', () => {
       filmingNames: [],
       photoSenders: [],
       photoAddress: null,
+      smsNumber: null,
+      smsSenders: [],
       pairingArmedUntil: null,
       idle: { homeAfterMs: 120_000, photoAfterMs: 300_000 },
       brightness: {
@@ -179,5 +181,39 @@ describe('setSetting', () => {
 
     expect((await getSettings(db)).filmingNames).toEqual(['Sam']);
     expect(await storedCount(db)).toBe(1);
+  });
+});
+
+describe('sms settings', () => {
+  const alex = { phone: '+15550100001', name: 'Alex' };
+
+  it('saves the senders and the number', async () => {
+    const db = makeD1();
+    await setSetting(db, 'smsSenders', [alex]);
+    await setSetting(db, 'smsNumber', '+15550100099');
+    const settings = await getSettings(db);
+    expect(settings.smsSenders).toEqual([alex]);
+    expect(settings.smsNumber).toBe('+15550100099');
+    await setSetting(db, 'smsNumber', null);
+    expect((await getSettings(db)).smsNumber).toBeNull();
+  });
+
+  it.each([
+    ['a phone that is not E.164', [{ phone: '555-010-0001', name: 'Alex' }]],
+    ['an empty name', [{ phone: '+15550100001', name: '' }]],
+    ['a name over 20 characters', [{ phone: '+15550100001', name: 'x'.repeat(21) }]],
+    ['a duplicate phone', [alex, { phone: '+15550100001', name: 'Sam' }]],
+    ['a duplicate name, in any case', [alex, { phone: '+15550100002', name: ' alex ' }]],
+    ['more than 10 senders', Array.from({ length: 11 }, (_, i) => ({ phone: `+155501000${String(i).padStart(2, '0')}`, name: `P${i}` }))],
+    ['an extra field', [{ ...alex, extra: 1 }]],
+    ['a non-list', alex],
+  ])('refuses %s', async (_label, value) => {
+    const db = makeD1();
+    await expect(setSetting(db, 'smsSenders', value)).rejects.toBeInstanceOf(SettingsValidationError);
+    expect(await storedCount(db)).toBe(0);
+  });
+
+  it('refuses a number that is not E.164', async () => {
+    await expect(setSetting(makeD1(), 'smsNumber', '555-010-0099')).rejects.toBeInstanceOf(SettingsValidationError);
   });
 });
