@@ -504,16 +504,45 @@ describe('Screen notes quick check', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/display/notes-rev');
   });
 
-  it('does not check while the screen is dark, and stops when the screen unmounts', async () => {
+  it('keeps checking by day, then stops once the screen turns night-dark', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    renderScreen(stateWith());
+    await advance(0);
+    await advance(9 * SEC);
+    expect(mode()).not.toBe('night-dark');
+    const byDay = fetchMock.mock.calls.length;
+    expect(byDay).toBeGreaterThan(1); // it really is checking
+
+    nowMs = NIGHT; // the clock jumps to 22:31; the screen's next look at the mode turns it dark
+    await advance(2 * SEC + 1);
+    await advance(3 * SEC + 1); // let a check that was already waiting go by
+    expect(mode()).toBe('night-dark');
+    const atDark = fetchMock.mock.calls.length;
+    await advance(10 * SEC);
+    expect(fetchMock).toHaveBeenCalledTimes(atDark);
+  });
+
+  it('does not start checking when the screen is already night-dark', async () => {
     const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
     vi.stubGlobal('fetch', fetchMock);
     nowMs = NIGHT;
-    const view = renderScreen(stateWith());
+    renderScreen(stateWith());
     expect(mode()).toBe('night-dark');
     await advance(10 * SEC);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stops checking when the screen unmounts by day', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    const view = renderScreen(stateWith());
+    await advance(0);
+    await advance(6 * SEC);
+    const before = fetchMock.mock.calls.length;
+    expect(before).toBeGreaterThan(1);
     view.unmount();
     await advance(10 * SEC);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(before);
   });
 });
