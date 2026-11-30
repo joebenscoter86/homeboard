@@ -165,7 +165,8 @@ Cloudflare Zero Trust dashboard.
    URI Path equals `/api/pair/start` (and request method `POST`, if the form offers it; the route
    takes nothing else); counted per IP; more than **5 requests per 10 seconds**; action **Block**
    for 10 seconds or longer (on the Free plan, 10 seconds is all it offers). A frame waiting on the
-   phone asks at most once every 10 s, so this never blocks your own. Cover only that route.
+   phone asks at most once every 10 s, so this never blocks your own. Cover only that route, unless you
+   turn on [texting a note](#text-a-note-telnyx-optional) on the Free plan, which widens this rule.
    - Arming already refuses every start outside the 10-minute window a parent opens on the phone
      ([Pair the frame](#pair-the-frame)).
    - The rule slows someone flooding starts inside the window. A flood could keep pushing your
@@ -227,9 +228,9 @@ change to Access, the WAF or `wrangler.jsonc`. **Don't pair a frame until every 
       `/api/pair/status`.
 - [ ] `npx wrangler secret list` shows no `DEV_BYPASS_ACCESS`, and `wrangler.jsonc` has none under
       `vars`.
-- [ ] If texting a note is on: a rate-limiting rule covers `POST /api/sms/telnyx` (per IP, 60 per
-      minute, Block), and `/api/sms/telnyx` is not under the Access paths
-      ([Text a note](#text-a-note-telnyx-optional)).
+- [ ] If texting a note is on: a rate-limiting rule covers `POST /api/sms/telnyx` (per IP, Block;
+      on the Free plan it is the pair/start rule, widened), and `/api/sms/telnyx` is not under the
+      Access paths ([Text a note](#text-a-note-telnyx-optional)).
 - [ ] If email-in is on: exactly the one address from the Settings tab routes to the Worker, and
       there's no catch-all ([Email routing](#email-routing-optional)).
 
@@ -360,7 +361,8 @@ outside Access (Telnyx can't log in) and outside the device cookie, so it has it
 5. the sender has made fewer than 30 notes this hour.
 
 Anything else is dropped: the Worker answers 200 with an empty body, and the sender gets no reply.
-A bad or missing signature gets 401 with an empty body. Logs show phone numbers as only their last
+A bad or missing signature, a body over the 64 KB cap (declared or streamed) and a stale or
+future timestamp each get 401 with an empty body. Logs show phone numbers as only their last
 two digits, and never the text of a dropped message. A note is cut at a word with "…" past 140
 characters, and a texted note stays until someone taps it off, or for a week at most.
 
@@ -390,15 +392,26 @@ Steps, in order:
 4. **Attach the number to the profile (Ask).** In the portal, assign the number to that messaging
    profile.
 5. **Put the account's public key in the Worker config (Ask).**
-   - Your human copies the public key from the Telnyx portal (Account settings, Keys and
-     credentials, Public key). It's base64 text. It isn't secret, but it belongs to this account.
+   - Your human copies the account's public key from the Telnyx portal. It has usually been under
+     Account settings, then Keys and credentials, then Public key, but go by the names, as in step 2.
+     The thing to find is the **public key**, a base64 string of 44 characters ending in `=`. It
+     isn't secret, but it belongs to this account. If the portal offers a webhook API version for
+     the messaging profile, keep it on 2: the Ed25519 signature is a version 2 feature.
    - Add it to `vars` in `wrangler.jsonc`, which is gitignored:
      `"TELNYX_PUBLIC_KEY": "<telnyx-public-key-base64>"`. Then **Ask**, and run `npm run deploy`.
      This is a config change, not a code change.
-   - **Required, with it:** a rate-limiting rule on the route, as for `POST /api/pair/start`. In the
-     zone's WAF, add a rule for URI Path equals `/api/sms/telnyx` (and method `POST`), counted per
-     IP, more than **60 requests per minute**, action **Block**. Telnyx sends one request per text,
-     so this never blocks a real one. Cover only that route, and keep it outside the Access paths.
+   - **Required, with it (Ask):** a rate-limiting rule that covers `POST /api/sms/telnyx`, per IP,
+     action **Block**, in the zone's WAF. Check your zone's plan in the dashboard first, because what
+     a rule can do depends on it.
+     - **On the Free plan** (one rate-limiting rule, and a 10-second period), don't add a second
+       rule. Edit the `POST /api/pair/start` rule from [Access](#access) step 7 so its expression matches
+       both routes: URI Path equals `/api/pair/start` **or** URI Path equals `/api/sms/telnyx`, and
+       method equals `POST`. Keep its threshold and period as they are (5 requests per 10 seconds).
+       This is one household's texts, so that is ample, but it is a guess about Telnyx's traffic, not
+       something measured.
+     - **On Pro and up**, a separate rule for `/api/sms/telnyx` is fine. Pick a threshold and period
+       the plan offers.
+     - Cover only those routes, and keep them outside the Access paths.
 6. **Enter the number and the senders.** On the phone page → **Settings → Text a note**, your human
    enters the Telnyx number and, under **Who can text a note**, each sender's phone number and a
    display name of up to 20 characters (up to 10 senders; no two the same name). The page says,
@@ -410,8 +423,11 @@ Steps, in order:
    the sender are entered with their country code; the profile's webhook URL is exact; on Trial,
    the sender is the account's one verified phone; the Worker was redeployed after step 5.
 
-The fridge checks for new notes every 3 seconds, one small database read each time, while the
-screen is on and not dark at night. That's up to about 28,800 requests a day. That's why a texted note shows quickly.
+The fridge checks for new notes every 3 seconds while the screen is on and not dark at night, so a
+texted note shows quickly. Each check reads two D1 rows: the device cookie lookup in `deviceAuth`
+and the notes revision row. That is up to about 28,800 checks and 57,600 rows read a day, well
+inside the 5 million rows a day that D1's Free plan allowed when this was written. (About once a
+minute the device's last-seen time is also written.)
 
 To turn texting off, remove `TELNYX_PUBLIC_KEY` and deploy again: the route answers 404. To cut off
 one person, remove them from **Who can text a note**.
