@@ -581,7 +581,7 @@ Add steel plates ($12) if the door isn't magnetic. **Realistic all-in: $60 frame
 | F8 | **Night and presence** (kiosk bridge) | Day brightness from 06:00, evening dim from 21:00, **backlight 0 from 22:30** with Wi-Fi still connected. The PIR wakes it: dim for 60 s at night, out of photo mode by day. Fallback without PIR: touch to wake. **No glow at 2 a.m.** |
 | F9 | **Resilience** | Survives Wi-Fi loss (cached state with the stale stamp), power cuts (boots as Home and waits for the clock) and renderer crashes (the kiosk restarts itself). Nightly reload and watchdog. Heartbeat, temperature and sync alerts reach Joe (ntfy). **Passes the 7-day soak (§14).** |
 | F10 | **Phone page** (`/app`) | Upload photos, post a fridge note, edit people, colors and calendar mapping, see device health (last seen, temperature, uptime). Behind Cloudflare Access. |
-| F11 | **Fridge note** | A short note from a phone ("Dinner's in the oven ❤️") shows as a card on Home until dismissed or expired. |
+| F11 | **Fridge note** | A short note from a phone, sent by text message or the phone page, shows as a sticky note on the fridge board and Home until dismissed or expired. |
 | F12 | **Filming mode** (needed before hack night) | A switch on the phone page swaps the display to **camera-safe data**: a dedicated "Filming" Google calendar plus a sample photo set. It hides locations, photo senders and person names other than Joe's (and the other parent's, if they opt in). Data flows exactly as normal (sync, poll, add), so the shots are real, not mocked. A small "●" tells Joe it's on. Auto-off after 4 hours. |
 
 ---

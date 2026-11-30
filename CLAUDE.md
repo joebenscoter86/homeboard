@@ -92,7 +92,7 @@ Adopted from Wes's repo, through PRD §4.2. Where the PRD differs, these win: no
 
 ### Never commit household data
 
-- **Household data** means calendar IDs, emails, sender allowlists, the Worker hostname, family
+- **Household data** means calendar IDs, emails, phone numbers, sender allowlists, the Worker hostname, family
   names, lat/lon, Wi-Fi names, serials, MACs, IPs and backup hashes.
 - It lives in D1 (through the phone page), in Worker secrets, or in gitignored files:
   `wrangler.jsonc`, `.dev.vars`, `private/`, `backups/`.
@@ -212,6 +212,12 @@ covers that one step, not the ones after it.
   `POST /api/pair/start`, `workers_dev` off, no `DEV_BYPASS_ACCESS`. Pairing itself starts on the
   phone: your human taps **Pair a frame** on the Devices page, which opens a 10-minute window.
   **Do not continue until they all hold and your human says yes.**
+- **Texting a note (Telnyx):** creating the Telnyx account, buying the number (about $1 a month),
+  the messaging profile and its webhook, and putting the account's public key in `wrangler.jsonc`
+  ([Text a note](docs/setup/cloudflare.md#text-a-note-telnyx-optional)). Your human does the
+  sign-up, the checks, the card and the purchase. Phone numbers (the Telnyx number and the senders)
+  are household data: they go in through the phone page only, never into a file you commit or chat.
+  **Do not continue until your human says yes.**
 - **Calendar changes:** sharing each calendar with the service account, and the optional Phase 0
   spike, which adds and deletes a test event on their Family calendar. **Do not continue until your
   human says yes.**
@@ -244,7 +250,7 @@ covers that one step, not the ones after it.
 
 | Path | What it is |
 |---|---|
-| `src/` | The Worker (Hono, TypeScript): sync, fridge and phone APIs, pairing, email-in, crons, alerts |
+| `src/` | The Worker (Hono, TypeScript): sync, fridge and phone APIs, pairing, email-in, text-a-note, crons, alerts |
 | `web/display/` | The fridge page (Preact), served at `/display/` |
 | `web/app/` | The phone page (Preact), served at `/app/` behind Access |
 | `migrations/` | The D1 schema |

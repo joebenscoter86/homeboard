@@ -3,7 +3,8 @@
 ## What it is
 
 Homeboard turns a ~$60 Android photo frame into the family calendar on the kitchen fridge: it shows
-the family's Google Calendars, a fridge note and family photos, and goes fully dark at night.
+the family's Google Calendars, sticky notes and family photos on one board, and goes fully dark at night.
+Family can text a note to the fridge.
 
 ![The Homeboard display with demo data: a clock, a fridge note, and today plus the next two days for two people](docs/images/screens.png)
 
@@ -141,7 +142,7 @@ git config core.hooksPath .githooks
 
 The family keeps using Google Calendar on their phones. Each calendar is shared with a Google service
 account, so there's no login to expire. A Cloudflare Worker reads those calendars every 2 minutes and
-caches the events in D1. Photos come in by email or from the phone page, sized to fit 1280×800, and
+caches the events in D1. Photos come in by email or from the phone page, and notes by text message or the phone page, sized to fit 1280×800, and
 live in R2. The frame runs a small kiosk app, a fork of Wes's Home HQ, as its Home screen. The kiosk
 shows one page, `/display`, which asks the Worker for fresh data every 30 s using its device token.
 The page owns the brightness plan and calls the kiosk's bridge to set the backlight to 0 at night.
@@ -185,7 +186,7 @@ The code: `src/` is the Worker, `web/` the display and phone pages, `kiosk/` the
   - His [device index](https://github.com/wesbos/photo-frame-dashboard/blob/main/docs/devices.md) is
     where to go for any other frame.
 - **Google:** the Calendar API, through a service account.
-- **Cloudflare:** Workers, D1, R2, Access, Email Routing and Images.
+- **Cloudflare:** Workers, D1, R2, Access, Email Routing and Images. [Telnyx](https://telnyx.com/) can carry text-message notes, optional.
 - [Open-Meteo](https://open-meteo.com/) for the weather, [Hono](https://hono.dev/) and
   [Preact](https://preactjs.com/).
 - Built with Claude Code.

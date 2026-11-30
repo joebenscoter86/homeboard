@@ -22,7 +22,7 @@ it independently: Claude Opus 5.5 and Claude Fable 5.2. Neither saw the other's 
 
 Severity below is the higher of the two models' ratings. "O" is Opus and "F" is Fable.
 
-Joe reviewed and accepted the open Minor risks below (M15–M19, and what remains of N1, N3 and N4) for
+Joe reviewed and accepted the open Minor risks below (M15–M19, and what remains of N1, N3 and N4; N6 below is pending) for
 launch, on 2026-11-29.
 
 ## Important (all fixed)
@@ -65,7 +65,7 @@ Fable re-checked every fix, without having written any of them:
 - there is no new Critical or Important finding;
 - its verdict was that the repo can go public.
 
-It found five more Minor issues:
+It found five more Minor issues (N1 to N5). N6 was added later, for texting a note:
 
 | # | Finding | Status |
 |---|---|---|
@@ -74,6 +74,7 @@ It found five more Minor issues:
 | N3 | Inside an armed pairing window, a flood of starts could evict the frame's code | The window check now runs in the same statement as the insert. Accepted: a flood from many addresses can still force a retry during the 10-minute window. No data is exposed, and the setup guide's rate-limit rule narrows it. |
 | N4 | A very old, very frequent recurring event can stop short of today | Partly fixed: each event gets 20,000 steps (a daily event from about 54 years back), and a cut is logged. Accepted: it isn't shown on the phone page yet. |
 | N5 | The setup guide listed six migrations, not seven | Fixed |
+| N6 | A spoofed caller ID can post a note as an allowed sender | Accepted, pending the owner's sign-off: texts in through `POST /api/sms/telnyx` are checked by signature, recipient and sender list, but a caller ID can be faked. The worst case is a fake sticky note: no data is read, nothing else is written, and the 140-character cap and 30 notes per sender per hour bound it. It's the same class as M19. |
 
 ## Not covered
 
