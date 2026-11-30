@@ -42,7 +42,7 @@ export function AgendaColumn({ events, people, weather, nowMs, tz }: AgendaColum
     { label: 'Today', date, list: agenda.today, none: 'Nothing more today' },
     // With no room left, tomorrow's events are in "+N more": that is not "nothing planned".
     { label: 'Tomorrow', date: addDays(date, 1), list: agenda.tomorrow, none: agenda.more > 0 ? null : 'Nothing planned' },
-  ];
+  ].filter((day) => day.list.length > 0 || day.none !== null); // no empty heading above "+N more"
 
   return (
     <aside class="agenda">

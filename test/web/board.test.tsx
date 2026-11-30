@@ -462,6 +462,8 @@ describe('Board agenda column', () => {
     // Tomorrow has no room left, which is not the same as nothing planned.
     expect(lines(2)).toEqual([]);
     expect(document.querySelector('.agenda-day:nth-of-type(2) .agenda-none')).toBeNull();
+    // ...and it gets no heading of its own, so "+N more" is not read as tomorrow's.
+    expect([...document.querySelectorAll('.agenda-day h3')].map((h) => h.textContent)).toEqual(['Today']);
   });
 
   it('moves on as the clock does: an event that has ended drops off', async () => {
