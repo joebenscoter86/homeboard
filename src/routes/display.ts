@@ -1,6 +1,6 @@
 // What the fridge frame polls. Every route here is behind `deviceAuth` (see worker.ts).
 import { Hono } from 'hono';
-import { listCalendars, listPeople } from '../db/repos';
+import { getNotesRev, listCalendars, listPeople } from '../db/repos';
 import { fromDb, type NoteRow, type PhotoRow } from '../db/rows';
 import { getSettings } from '../db/settings';
 import { listEventsInRange, listPhotoCandidates } from '../display/queries';
@@ -49,6 +49,15 @@ async function listOpenNotes(db: D1Database): Promise<NoteRow[]> {
     .all<Record<string, unknown>>();
   return results.map((raw) => fromDb<NoteRow>(raw));
 }
+
+/**
+ * The notes revision, for the fridge's quick check: one row read, so it can ask every few seconds
+ * and fetch the whole state only when the number moves.
+ */
+displayRoutes.get('/notes-rev', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ rev: await getNotesRev(c.env.DB) });
+});
 
 /**
  * The display state. It answers from the database alone: weather is read from its cache, which the

@@ -20,12 +20,15 @@ async function selectAll<T extends object>(db: D1Database, sql: string, ...param
 // SQL from them is safe. Values are always bound.
 
 /** INSERTs the given fields of `values` that are set (not undefined), so unset ones take the column default. */
-async function insertRow(db: D1Database, table: string, fields: readonly string[], values: object): Promise<void> {
+function insertStmt(db: D1Database, table: string, fields: readonly string[], values: object): D1PreparedStatement {
   const given = fields.filter((field) => (values as Record<string, unknown>)[field] !== undefined);
-  await db
+  return db
     .prepare(`INSERT INTO ${table} (${given.map(snake).join(', ')}) VALUES (${given.map(() => '?').join(', ')})`)
-    .bind(...given.map((field) => (values as Record<string, unknown>)[field]))
-    .run();
+    .bind(...given.map((field) => (values as Record<string, unknown>)[field]));
+}
+
+async function insertRow(db: D1Database, table: string, fields: readonly string[], values: object): Promise<void> {
+  await insertStmt(db, table, fields, values).run();
 }
 
 /** UPDATEs the fields of `patch` that are set; `null` clears a nullable column. False if no row has that id. */
@@ -171,13 +174,43 @@ export const listNotes = (db: D1Database): Promise<NoteRow[]> =>
 export const getNote = (db: D1Database, id: string): Promise<NoteRow | null> =>
   selectOne<NoteRow>(db, 'SELECT * FROM notes WHERE id = ?', id);
 
+/**
+ * Adds one to the notes revision, which the fridge reads every few seconds to learn that the notes
+ * changed. Run it in the same `db.batch` as the write it announces.
+ */
+export const notesRevBump = (db: D1Database): D1PreparedStatement =>
+  db.prepare("INSERT INTO revisions (name, rev) VALUES ('notes', 1) ON CONFLICT(name) DO UPDATE SET rev = rev + 1");
+
+/** The same, but only when the statement before it in the batch changed a row. */
+const notesRevBumpIfChanged = (db: D1Database): D1PreparedStatement =>
+  db.prepare(
+    "INSERT INTO revisions (name, rev) SELECT 'notes', 1 WHERE changes() > 0 ON CONFLICT(name) DO UPDATE SET rev = rev + 1",
+  );
+
+/** The notes revision: 0 until the first note change. One row read. */
+export async function getNotesRev(db: D1Database): Promise<number> {
+  const row = await db.prepare("SELECT rev FROM revisions WHERE name = 'notes'").first<{ rev: number }>();
+  return row?.rev ?? 0;
+}
+
 export async function createNote(db: D1Database, input: NoteInput): Promise<NoteRow> {
-  await insertRow(db, 'notes', ['id', 'text', 'author', 'createdAt', 'expiresAt'], input);
+  await db.batch([
+    insertStmt(db, 'notes', ['id', 'text', 'author', 'createdAt', 'expiresAt'], input),
+    notesRevBump(db),
+  ]);
   return (await getNote(db, input.id))!;
 }
 
 /** Marks the note dismissed at `at` (an ISO timestamp). False if there is no such note. */
-export const dismissNote = (db: D1Database, id: string, at: string): Promise<boolean> =>
-  updateRow(db, 'notes', ['dismissedAt'], id, { dismissedAt: at });
+export async function dismissNote(db: D1Database, id: string, at: string): Promise<boolean> {
+  const [update] = await db.batch([
+    db.prepare('UPDATE notes SET dismissed_at = ? WHERE id = ?').bind(at, id),
+    notesRevBumpIfChanged(db),
+  ]);
+  return update.meta.changes > 0;
+}
 
-export const deleteNote = (db: D1Database, id: string): Promise<boolean> => deleteRow(db, 'notes', id);
+export async function deleteNote(db: D1Database, id: string): Promise<boolean> {
+  const [del] = await db.batch([db.prepare('DELETE FROM notes WHERE id = ?').bind(id), notesRevBumpIfChanged(db)]);
+  return del.meta.changes > 0;
+}

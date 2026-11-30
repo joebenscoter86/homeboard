@@ -12,6 +12,7 @@ import {
   familyCalendar,
   getCalendar,
   getNote,
+  getNotesRev,
   getPerson,
   listCalendars,
   listNotes,
@@ -263,6 +264,27 @@ describe('notes', () => {
     expect(await deleteNote(db, 'n1')).toBe(true);
     expect(await getNote(db, 'n1')).toBeNull();
     expect(await deleteNote(db, 'n1')).toBe(false);
+  });
+
+  it('counts every change to the notes in the notes revision', async () => {
+    const db = makeD1();
+    expect(await getNotesRev(db)).toBe(0);
+
+    await createNote(db, note);
+    expect(await getNotesRev(db)).toBe(1);
+    await dismissNote(db, 'n1', '2026-10-22T11:00:00.000Z');
+    expect(await getNotesRev(db)).toBe(2);
+    await deleteNote(db, 'n1');
+    expect(await getNotesRev(db)).toBe(3);
+  });
+
+  it('leaves the notes revision alone when no note changed', async () => {
+    const db = makeD1();
+    await createNote(db, note);
+
+    expect(await dismissNote(db, 'missing', '2026-10-22T11:00:00.000Z')).toBe(false);
+    expect(await deleteNote(db, 'missing')).toBe(false);
+    expect(await getNotesRev(db)).toBe(1);
   });
 
   it('stores an expiry, and lists newest first', async () => {
