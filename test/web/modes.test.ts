@@ -12,7 +12,7 @@ const DARK: Input['plan'] = { kind: 'dark', wakeAtMs: T + 6 * 3_600_000 };
 
 /** Someone touched and was seen at T, and it is T now; the caller moves `nowMs` or the stamps. */
 const base: Input = {
-  nowMs: T, lastTouchMs: T, lastPresenceMs: T, plan: DAY, photoCount: 3,
+  nowMs: T, lastTouchMs: T, lastPresenceMs: T, plan: DAY,
   idle: { homeAfterMs: 2 * MIN, photoAfterMs: 5 * MIN }, nightWakeMs: 60 * SEC, view: 'home',
 };
 const at = (extra: Partial<Input>) => nextMode({ ...base, ...extra });
@@ -52,9 +52,10 @@ describe('nextMode: photos', () => {
     expect(at({ nowMs: T + 10 * MIN, lastTouchMs: T + 8 * MIN, lastPresenceMs: T }).mode).toBe('interactive');
   });
 
-  it('zero photos never enters photos mode', () => {
+  it('stays on the board for as long as nobody comes, photos or not: the board needs none', () => {
+    // The input has no photo count: with none, the board is the cork surface, the notes and the day.
     for (const nowMs of [T + 5 * MIN, T + 60 * MIN, T + 20 * 3_600_000]) {
-      expect(at({ nowMs, photoCount: 0 }).mode, String(nowMs)).toBe('interactive');
+      expect(at({ nowMs }), String(nowMs)).toEqual({ mode: 'photos', view: 'home' });
     }
   });
 

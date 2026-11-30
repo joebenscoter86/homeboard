@@ -2,7 +2,7 @@
 // front) while the other loads the next photo, and when that has loaded the two swap. This holds
 // which photo is in which, and the rules around it: a photo that fails to load is skipped, a playlist
 // that changes under it does not restart it, and the one on screen is never replaced by itself.
-// Pure, so those rules are tested without images; PhotoMode.tsx draws it.
+// Pure, so those rules are tested without images; views/Board.tsx draws it.
 import type { PhotoRef } from '@shared/types';
 
 export interface Slideshow {

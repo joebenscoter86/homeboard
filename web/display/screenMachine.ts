@@ -34,7 +34,6 @@ export interface MachineDeps {
   clock: ServerClock;
   /** The settings as the latest state has them; read at each evaluation, so a change applies at once. */
   config(): DisplayConfig;
-  photoCount(): number;
   /** The kiosk's bridge, or null where there is none. */
   kiosk?(): HomeboardBridge | null;
 }
@@ -52,9 +51,8 @@ export interface ScreenMachine {
   presence(): void;
   setView(view: View): void;
   /**
-   * The Photos button: photo mode now, and it stays until a touch, or the dark, or there are no photos
+   * The Photos button: the board now, with or without photos, and it stays until a touch or the dark
    * (the person who pressed it is still at the fridge, and the sensor seeing them is no reason to leave).
-   * Nothing if there are no photos.
    */
   showPhotos(): void;
   subscribe(listener: (snapshot: Snapshot) => void): () => void;
@@ -112,15 +110,13 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
     const tz = config.timezone;
     const plan = brightnessPlan(localMinutes(nowMs, tz), nowMs, config.brightness, tz);
     const dark = plan.kind === 'dark';
-    const photoCount = deps.photoCount();
-    if (dark || photoCount === 0) photosPinned = false;
+    if (dark) photosPinned = false;
     const next = nextMode({
       nowMs,
       // Pinned photos are as if nothing had ever stirred, so presence cannot end them.
       lastTouchMs: photosPinned ? NEVER : dark ? lastTouch : Math.max(lastTouch, boot),
       lastPresenceMs: photosPinned ? NEVER : dark ? lastPresence : Math.max(lastPresence, boot),
       plan,
-      photoCount,
       idle: config.idle,
       nightWakeMs: config.brightness.nightWakeMs,
       view,
@@ -238,7 +234,6 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
       evaluate();
     },
     showPhotos() {
-      if (deps.photoCount() === 0) return;
       photosPinned = true;
       evaluate();
     },

@@ -1,6 +1,7 @@
 // Which screen the fridge shows, from when it was last touched and last approached: Home or one of
-// its views, the photo slideshow, the dim clock for a visitor at night, or nothing. Pure, so the
-// timings (2 min back to Home, 5 min to photos, 60 s of night light) are tested without a screen.
+// its views, the board (photos, notes and the day; the mode is still called `photos`), the dim clock
+// for a visitor at night, or nothing. Pure, so the timings (2 min back to Home, 5 min to the board,
+// 60 s of night light) are tested without a screen.
 import type { DisplayConfig } from '@shared/types';
 import type { BrightnessPlan } from './brightness';
 
@@ -13,7 +14,6 @@ export interface ModeInput {
   lastTouchMs: number;
   lastPresenceMs: number;
   plan: BrightnessPlan;
-  photoCount: number;
   idle: DisplayConfig['idle'];
   nightWakeMs: number;
   /** The view the screen is on, as it was left. */
@@ -24,8 +24,9 @@ export interface ModeInput {
  * The mode and the view for `s`.
  * - At night (the plan is dark) it is dark, except for `nightWakeMs` after a touch or someone being
  *   seen, when it is `night-wake`. Nothing else shows at night, and the view is Home again by day.
- * - By day it is `photos` once it has been `photoAfterMs` since the last touch and the last
- *   sighting, if there are photos to show; otherwise `interactive`.
+ * - By day it is `photos` (the board) once it has been `photoAfterMs` since the last touch and the
+ *   last sighting; until then `interactive`. Photos or not: the board without them still shows the
+ *   notes and the day.
  * - The view goes back to `home` `homeAfterMs` after the last touch. A sighting does not count:
  *   someone walking past is no reason to keep the month open.
  */
@@ -35,6 +36,6 @@ export function nextMode(s: ModeInput): { mode: Mode; view: View } {
   if (s.plan.kind === 'dark') {
     return { mode: s.nowMs - lastActiveMs < s.nightWakeMs ? 'night-wake' : 'night-dark', view: 'home' };
   }
-  if (s.photoCount > 0 && s.nowMs - lastActiveMs >= s.idle.photoAfterMs) return { mode: 'photos', view: 'home' };
+  if (s.nowMs - lastActiveMs >= s.idle.photoAfterMs) return { mode: 'photos', view: 'home' };
   return { mode: 'interactive', view: s.nowMs - s.lastTouchMs >= s.idle.homeAfterMs ? 'home' : s.view };
 }

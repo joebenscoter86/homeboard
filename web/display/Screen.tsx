@@ -1,4 +1,4 @@
-// The screen the fridge is showing: Home or one of its views, photo mode, the dim night clock, or
+// The screen the fridge is showing: Home or one of its views, the board, the dim night clock, or
 // nothing, chosen by the mode machine (screenMachine.ts) from touches, sightings and the time. This
 // draws it, feeds it the touches and sightings, runs its timer, and lays the pixel shift over all of it.
 import type { ComponentType } from 'preact';
@@ -9,10 +9,10 @@ import { guarded } from './guarded';
 import { createScreenMachine, type ScreenMachine } from './screenMachine';
 import type { ViewProps } from './viewProps';
 import { AddSheet } from './views/AddSheet';
+import { Board } from './views/Board';
 import { Home, type HomeProps } from './views/Home';
 import { Month } from './views/Month';
 import { NightClock } from './views/NightClock';
-import { PhotoMode } from './views/PhotoMode';
 import { Week } from './views/Week';
 
 /** How often the mode is looked at again, apart from at each touch and sighting. */
@@ -34,7 +34,6 @@ export function Screen({ Home: HomeView = Home }: { Home?: ComponentType<HomePro
     createScreenMachine({
       clock: display.clock,
       config: () => latest.current.state.config,
-      photoCount: () => latest.current.state.photos.length,
     }),
   );
   const [snapshot, setSnapshot] = useState(() => machine.snapshot());
@@ -47,8 +46,8 @@ export function Screen({ Home: HomeView = Home }: { Home?: ComponentType<HomePro
     return unsubscribe;
   }, [machine]);
 
-  // A new state can change the settings or the number of photos, which the mode depends on.
-  useEffect(() => guarded(() => machine.evaluate()), [machine, state.config, state.photos.length]);
+  // A new state can change the settings, which the mode depends on.
+  useEffect(() => guarded(() => machine.evaluate()), [machine, state.config]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -124,7 +123,7 @@ export function Screen({ Home: HomeView = Home }: { Home?: ComponentType<HomePro
         <div class="shifter" data-view={view} style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}>
           {mode === 'interactive' && <Interactive key={epoch} {...props} />}
           {mode === 'interactive' && view === 'add' && <AddSheet onClose={() => guarded(() => machine.setView('home'))} />}
-          {mode === 'photos' && <PhotoMode />}
+          {mode === 'photos' && <Board />}
           {mode === 'night-wake' && <NightClock />}
         </div>
       )}

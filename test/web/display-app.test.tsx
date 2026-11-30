@@ -119,7 +119,7 @@ describe('App', () => {
     fakeApi(() => Promise.reject(new TypeError('Failed to fetch')));
 
     render(<App Home={Probe} />);
-    await flush(5 * 60_000);
+    await flush(4 * 60_000); // four failed polls (0, 30, 90 and 210 s), and short of the 5 min to the board
 
     expect(screen.getByText(/0 events/)).toBeTruthy();
   });

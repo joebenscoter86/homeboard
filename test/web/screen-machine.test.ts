@@ -13,13 +13,12 @@ const WAKE = Date.parse('2026-10-23T13:00:00Z'); // 06:00 the next morning
 interface Setup {
   start: number;
   live?: boolean;
-  photos?: number;
   bridge?: boolean;
   config?: DisplayConfig;
 }
 
-function setup({ start, live = true, photos = 3, bridge = true, config = makeState().config }: Setup) {
-  const t = { now: start, live, photos };
+function setup({ start, live = true, bridge = true, config = makeState().config }: Setup) {
+  const t = { now: start, live };
   const clock = { now: () => t.now, update() {}, isLive: () => t.live };
   const host = {
     setBrightness: vi.fn((_level: number) => true),
@@ -27,7 +26,7 @@ function setup({ start, live = true, photos = 3, bridge = true, config = makeSta
     getHealth: () => 'null',
     version: () => 'test',
   } satisfies HomeboardBridge;
-  const deps: MachineDeps = { clock, config: () => config, photoCount: () => t.photos, kiosk: () => (bridge ? host : null) };
+  const deps: MachineDeps = { clock, config: () => config, kiosk: () => (bridge ? host : null) };
   const machine = createScreenMachine(deps);
   return {
     machine, host, t,
@@ -97,11 +96,6 @@ describe('screen machine: modes', () => {
     expect(after(MIN).mode).toBe('photos');
   });
 
-  it('never goes to photos when there are none', () => {
-    const { after } = setup({ start: MORNING, photos: 0 });
-    expect(after(60 * MIN).mode).toBe('interactive');
-  });
-
   it('goes back to Home 2 min after the last touch, from any view', () => {
     const { machine, after } = setup({ start: MORNING });
     machine.touch();
@@ -136,16 +130,14 @@ describe('screen machine: modes', () => {
     expect(machine.snapshot().mode).toBe('interactive');
   });
 
-  it('Photos button: photos at once, if there are any', () => {
+  it('Photos button: the board at once, from any view', () => {
+    // There is no "if there are photos": the machine is not told how many there are, and the board
+    // shows the notes and the day without them.
     const { machine } = setup({ start: MORNING });
     machine.touch();
     machine.setView('week');
     machine.showPhotos();
     expect(machine.snapshot()).toMatchObject({ mode: 'photos', view: 'home' });
-
-    const none = setup({ start: MORNING, photos: 0 });
-    none.machine.showPhotos();
-    expect(none.machine.snapshot().mode).toBe('interactive');
   });
 
   describe('the Photos button', () => {
@@ -175,16 +167,6 @@ describe('screen machine: modes', () => {
       expect(machine.snapshot().mode).toBe('night-dark');
       t.now = WAKE;
       machine.evaluate();
-      machine.presence();
-      expect(machine.snapshot().mode).toBe('interactive');
-    });
-
-    it('is let go when the photos are gone', () => {
-      const { machine, t } = setup({ start: MORNING });
-      machine.showPhotos();
-      t.photos = 0;
-      expect(machine.evaluate().mode).toBe('interactive');
-      t.photos = 3; // they come back; the button was pressed for the photos that went
       machine.presence();
       expect(machine.snapshot().mode).toBe('interactive');
     });

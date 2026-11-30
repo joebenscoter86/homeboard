@@ -98,7 +98,7 @@ describe('Screen modes', () => {
     expect(document.querySelector('.stand-in')).not.toBeNull();
   });
 
-  it('shows photos after 5 min without a touch, and Home again on a touch', async () => {
+  it('shows the board after 5 min without a touch, and Home again on a touch', async () => {
     renderScreen(stateWith());
     await advance(5 * MIN - 5 * SEC);
     expect(mode()).toBe('interactive');
@@ -107,21 +107,23 @@ describe('Screen modes', () => {
     expect(document.querySelector('.stand-in')).toBeNull();
     expect(document.querySelector('.slides img')).not.toBeNull();
 
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     expect(mode()).toBe('interactive');
   });
 
-  it('does not show photos when there are none, and leaves them when they are all gone', async () => {
+  it('shows the board after 5 min with no photos too, and stays on it when the photos are all gone', async () => {
     const none = renderScreen(stateWith({ photos: [] }));
-    await advance(10 * MIN);
-    expect(mode()).toBe('interactive');
+    await advance(5 * MIN);
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
     none.unmount();
 
     const some = renderScreen(stateWith());
     await advance(6 * MIN);
     expect(mode()).toBe('photos');
     some.setState(stateWith({ photos: [] }));
-    expect(mode()).toBe('interactive');
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
   });
 
   it('leaves photos when the kiosk sees someone, whatever time it stamps on it', async () => {
@@ -152,7 +154,7 @@ describe('a touch that wakes the screen', () => {
     expect(mode()).toBe('photos');
 
     // The finger goes down on the photo; Home is drawn at once, and the tap's click lands on its Mark button.
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     fireEvent.click(button('Mark'));
     expect(taps).toEqual([]);
 
@@ -164,7 +166,7 @@ describe('a touch that wakes the screen', () => {
   it('does not press a button that a touch on photos lands on, either', async () => {
     renderScreen(stateWith());
     await advance(6 * MIN);
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     const handler = vi.fn();
     button('Week').addEventListener('click', handler);
     fireEvent.click(button('Week'));
@@ -175,7 +177,7 @@ describe('a touch that wakes the screen', () => {
   it('lets a click through that comes long after: it is not the wake touch', async () => {
     renderScreen(stateWith());
     await advance(6 * MIN);
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     await advance(2 * SEC);
     fireEvent.click(button('Mark'));
     expect(taps).toEqual(['mark']);
@@ -290,14 +292,15 @@ describe('the bottom bar', () => {
     await presence();
     expect(mode()).toBe('photos');
 
-    await touch(document.querySelector('.photo-mode')!); // a touch is what ends it
+    await touch(document.querySelector('.board')!); // a touch is what ends it
     expect(mode()).toBe('interactive');
   });
 
-  it('Photos does nothing without photos', () => {
+  it('Photos opens the board without photos too', () => {
     renderScreen(stateWith({ photos: [] }));
     press(button('Photos'));
-    expect(mode()).toBe('interactive');
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
   });
 
   it('keeps the view the buttons chose: Week and Month are screens of their own, Days shows Home, Add the sheet over it', () => {
@@ -456,7 +459,7 @@ describe('pixel shift', () => {
     await advance(6 * MIN);
     expect(mode()).toBe('photos');
     expect(shifter()!.style.transform).toMatch(/translate/);
-    expect(shifter()!.querySelector('.photo-mode')).not.toBeNull();
+    expect(shifter()!.querySelector('.board')).not.toBeNull();
   });
 });
 
