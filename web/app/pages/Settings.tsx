@@ -49,6 +49,19 @@ function SettingForm({ title, hint, button, savedText, onSave, children }: {
   );
 }
 
+/**
+ * Turns the Worker's refusal of the senders list ("smsSenders[1].phone must be ...") into a plain
+ * sentence naming the row the person sees. `rowOf` maps the Worker's index, which counts only the
+ * rows that were sent, back to the row's place on the page; labels start at 1.
+ */
+function senderMessage(err: unknown, rowOf: number[]): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  const at = /^smsSenders\[(\d+)\]\.(phone|name) (.*)$/.exec(message);
+  if (at) return new Error(`${at[2] === 'phone' ? 'Phone' : 'Name'} ${(rowOf[Number(at[1])] ?? Number(at[1])) + 1} ${at[3]}`);
+  if (message.startsWith('smsSenders')) return new Error(message.replace(/^smsSenders:?\s*/, 'The list '));
+  return err instanceof Error ? err : new Error(message);
+}
+
 /** A coordinate typed on a phone: blank is none, and a decimal comma counts. Throws a message for anything else. */
 function coordinate(text: string, name: string, limit: number): number | null {
   const trimmed = text.trim().replace(',', '.');
@@ -246,8 +259,17 @@ function TextANote({ number, senders }: { number: string | null; senders: SmsSen
         button="Save texters"
         savedText="Texters saved."
         onSave={async () => {
-          const filled = rows.filter((row) => row.phone.trim() !== '' || row.name.trim() !== '');
-          setRows(await saveSetting('smsSenders', filled));
+          const at = rows.flatMap((row, i) => (row.phone.trim() !== '' || row.name.trim() !== '' ? [i] : []));
+          const filled = at.map((i) => rows[i]!);
+          const unnamed = at.find((i) => rows[i]!.name.trim() === '');
+          if (unnamed !== undefined) throw new Error(`Name ${unnamed + 1} is needed.`);
+          const unnumbered = at.find((i) => rows[i]!.phone.trim() === '');
+          if (unnumbered !== undefined) throw new Error(`Phone ${unnumbered + 1} is needed.`);
+          try {
+            setRows(await saveSetting('smsSenders', filled));
+          } catch (err) {
+            throw senderMessage(err, at);
+          }
         }}
       >
         {rows.map((row, i) => (

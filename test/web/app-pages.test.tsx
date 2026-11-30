@@ -894,18 +894,34 @@ describe('Settings', () => {
       expect(screen.queryByLabelText('Phone 2')).toBeNull();
     });
 
-    it('shows the server\'s message when it refuses the senders', async () => {
+    it('names the row the person sees when the server refuses a sender, without the setting path', async () => {
       fakeApi({
-        'GET /api/app/settings': () => settings({ smsSenders: [{ phone: '+15550100001', name: 'Alex' }] }),
-        'PUT /api/app/settings/smsSenders': () => failure('smsSenders: that phone number is not valid', 400),
+        'GET /api/app/settings': () => settings({
+          smsSenders: [{ phone: '', name: '' }, { phone: '+15550100001', name: 'Alex' }, { phone: '+15550100002', name: 'Sam' }],
+        }),
+        'PUT /api/app/settings/smsSenders': () => failure('smsSenders[1].phone must be a phone number in E.164 form', 400),
       });
       render(<Settings />);
 
-      await screen.findByLabelText('Phone 1');
-      type('Phone 1', 'nope');
+      await screen.findByLabelText('Phone 3');
       click('Save texters');
 
-      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'SmsSenders: that phone number is not valid');
+      // The blank first row is not sent, so the Worker says index 1; the person's row is 3.
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Phone 3 must be a phone number in E.164 form');
+    });
+
+    it('asks for the missing half of a row before it saves anything', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings({ smsSenders: [{ phone: '+15550100001', name: 'Alex' }, { phone: '', name: '' }] }),
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Phone 2');
+      type('Phone 2', '+15550100002');
+      click('Save texters');
+
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Name 2 is needed.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsSenders')).toEqual([]);
     });
 
     it('shows the server\'s message when it refuses the number', async () => {
