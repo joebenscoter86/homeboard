@@ -171,6 +171,24 @@ export type NoteInput = Pick<NoteRow, 'id' | 'text' | 'author' | 'createdAt'> & 
 export const listNotes = (db: D1Database): Promise<NoteRow[]> =>
   selectAll<NoteRow>(db, 'SELECT * FROM notes ORDER BY created_at DESC, id');
 
+/** The most open notes either page ever reads, so a flood of texts cannot make a poll heavy. */
+export const MAX_OPEN_NOTES = 100;
+
+/**
+ * Notes still wanted at `nowMs`: not dismissed and not past `expiresAt`, newest first, at most
+ * `MAX_OPEN_NOTES` of them. The fridge's state and the phone page's list both read this.
+ */
+export async function listOpenNotes(db: D1Database, nowMs: number): Promise<NoteRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM notes WHERE dismissed_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+       ORDER BY created_at DESC, id LIMIT ${MAX_OPEN_NOTES}`,
+    )
+    .bind(new Date(nowMs).toISOString())
+    .all<Record<string, unknown>>();
+  return results.map((raw) => fromDb<NoteRow>(raw));
+}
+
 export const getNote = (db: D1Database, id: string): Promise<NoteRow | null> =>
   selectOne<NoteRow>(db, 'SELECT * FROM notes WHERE id = ?', id);
 

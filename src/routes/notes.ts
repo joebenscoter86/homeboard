@@ -2,8 +2,7 @@
 // (behind deviceAuth) dismisses them. Which notes the fridge shows, Filming mode's cut included, is
 // buildDisplayState's job.
 import { Hono } from 'hono';
-import { createNote, deleteNote, dismissNote, getNote } from '../db/repos';
-import { fromDb, type NoteRow } from '../db/rows';
+import { createNote, deleteNote, dismissNote, getNote, listOpenNotes } from '../db/repos';
 import type { AppEnv } from '../env';
 import { NOT_AN_OBJECT, readObject, trimmedText } from './input';
 
@@ -21,11 +20,7 @@ export const appNotesRoutes = new Hono<AppEnv>();
 
 /** `{ notes }` still on the fridge (not dismissed, not expired), newest first. */
 appNotesRoutes.get('/', async (c) => {
-  const { results } = await c.env.DB
-    .prepare('SELECT * FROM notes WHERE dismissed_at IS NULL AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC, id')
-    .bind(new Date().toISOString())
-    .all<Record<string, unknown>>();
-  return c.json({ notes: results.map((raw) => fromDb<NoteRow>(raw)) });
+  return c.json({ notes: await listOpenNotes(c.env.DB, Date.now()) });
 });
 
 /**
