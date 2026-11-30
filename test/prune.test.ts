@@ -155,6 +155,21 @@ describe('pruneHistory', () => {
     expect((await column(db, 'SELECT subject FROM alerts')).sort()).toEqual(['open', `resolved ${kept}`]);
   });
 
+  it('deletes texted-event ids and text log rows after 35 days', async () => {
+    const db = makeD1();
+    const old = iso(NOW - 35 * DAY - 1);
+    const kept = iso(NOW - 35 * DAY);
+    for (const at of [old, kept]) {
+      await db.prepare('INSERT INTO sms_events (event_id, at) VALUES (?, ?)').bind(`evt ${at}`, at).run();
+      await db.prepare("INSERT INTO sms_log (at, sender, outcome) VALUES (?, 'Alex', 'accepted')").bind(at).run();
+    }
+
+    await pruneHistory(db, NOW);
+
+    expect(await column(db, 'SELECT at FROM sms_events')).toEqual([kept]);
+    expect(await column(db, 'SELECT at FROM sms_log')).toEqual([kept]);
+  });
+
   it('never touches the cache, whatever its expiry', async () => {
     const db = makeD1();
     await db.prepare("INSERT INTO cache (key, value, expires_at) VALUES ('weather', '{}', ?)").bind(iso(NOW - 400 * DAY)).run();

@@ -7,9 +7,9 @@ const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
 /**
- * How long heartbeats, sync runs, the email log, fridge-add keys and resolved alerts are kept. The
- * soak route looks back up to 30 days (and reads the last beat from before that), and the PRD's
- * success metric is 30 days of heartbeat history.
+ * How long heartbeats, sync runs, the email and text logs, handled text-event ids, fridge-add keys and
+ * resolved alerts are kept. The soak route looks back up to 30 days (and reads the last beat from
+ * before that), and the PRD's success metric is 30 days of heartbeat history.
  */
 const HISTORY_DAYS = 35;
 /** How long an event is kept after it ends. Sync reads back one day, the display from yesterday (local). */
@@ -42,6 +42,9 @@ export function pruneStatements(now: number): PruneStatement[] {
     { sql: 'DELETE FROM notes WHERE dismissed_at < ?', cutoff: before(NOTE_DAYS) },
     { sql: 'DELETE FROM notes WHERE expires_at < ?', cutoff: before(NOTE_DAYS) },
     { sql: 'DELETE FROM photo_ingest_log WHERE at < ?', cutoff: before(HISTORY_DAYS) },
+    // Handled event ids need only outlast Telnyx's retries; they go with the logs.
+    { sql: 'DELETE FROM sms_events WHERE at < ?', cutoff: before(HISTORY_DAYS) },
+    { sql: 'DELETE FROM sms_log WHERE at < ?', cutoff: before(HISTORY_DAYS) },
     { sql: 'DELETE FROM fridge_adds WHERE created_at < ?', cutoff: before(HISTORY_DAYS) },
     // An open alert has no resolved_at, so it never matches.
     { sql: 'DELETE FROM alerts WHERE resolved_at < ?', cutoff: before(HISTORY_DAYS) },

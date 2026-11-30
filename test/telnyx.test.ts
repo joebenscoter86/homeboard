@@ -68,6 +68,13 @@ describe('verifyTelnyxSignature', () => {
       expect(await verifyTelnyxSignature({ publicKeyB64, signatureB64, timestamp, rawBody: BODY, nowMs: NOW_MS })).toBe(false);
     }
   });
+
+  it('rejects a valid signature presented with another in-window timestamp', async () => {
+    const { publicKeyB64, sign } = await keypair();
+    const signatureB64 = await sign(String(NOW_S), BODY);
+    const timestamp = String(NOW_S + 1);
+    expect(await verifyTelnyxSignature({ publicKeyB64, signatureB64, timestamp, rawBody: BODY, nowMs: NOW_MS })).toBe(false);
+  });
 });
 
 const webhook = (overrides: Record<string, unknown> = {}) => ({

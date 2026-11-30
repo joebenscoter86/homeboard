@@ -181,7 +181,7 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-- `db:migrate:remote` applies the files in `migrations/` (0001 to 0008 today) to the `homeboard`
+- `db:migrate:remote` applies the files in `migrations/` (0001 to 0009 today) to the `homeboard`
   database.
 - **Migrate first, then deploy, every time.** A Worker deployed ahead of its migrations fails on
   the columns it expects: pairing needs 0006, and adding an event from the fridge needs 0007, and the notes revision needs 0008.
