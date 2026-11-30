@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { onPresence } from './bridge';
 import { useDisplay } from './context';
 import { guarded } from './guarded';
+import { createNotesWatch } from './notesWatch';
 import { createScreenMachine, type ScreenMachine } from './screenMachine';
 import type { ViewProps } from './viewProps';
 import { AddSheet } from './views/AddSheet';
@@ -14,6 +15,8 @@ import { Home, type HomeProps } from './views/Home';
 import { Month } from './views/Month';
 import { NightClock } from './views/NightClock';
 import { Week } from './views/Week';
+
+const NOTES_REV_URL = '/api/display/notes-rev';
 
 /** How often the mode is looked at again, apart from at each touch and sighting. */
 const TICK_MS = 2_000;
@@ -99,6 +102,21 @@ export function Screen({ Home: HomeView = Home }: { Home?: ComponentType<HomePro
   }, [machine]);
 
   const { mode, view, epoch, shift } = snapshot;
+
+  // The quick check for new notes: a note texted to the fridge shows within seconds, not at the next 30 s poll.
+  // Only while the page is visible and the screen is not dark; the poller stays the one that fetches and unpairs.
+  const modeNow = useRef(mode);
+  modeNow.current = mode;
+  const { poller } = display;
+  useEffect(() => {
+    const watch = createNotesWatch({
+      url: NOTES_REV_URL,
+      isActive: () => document.visibilityState === 'visible' && modeNow.current !== 'night-dark',
+      onChange: () => poller.pokeNow(),
+    });
+    watch.start();
+    return () => watch.stop();
+  }, [poller]);
   // The person the days are filtered to, for Home, Week and Month alike: the Week button on a filtered
   // Home shows that person's week. A new epoch (Home after the idle time) starts again with nobody.
   const [chosen, setChosen] = useState<{ epoch: number; id: string | null }>({ epoch, id: null });

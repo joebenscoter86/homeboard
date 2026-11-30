@@ -25,7 +25,8 @@ const photos: PhotoRef[] = [
 let nowMs = MORNING;
 let live = true;
 const clock = { now: () => nowMs, update() {}, isLive: () => live };
-const poller = { start() {}, stop() {}, pokeNow() {}, lastGoodAt: () => null };
+const pokeNow = vi.fn();
+const poller = { start() {}, stop() {}, pokeNow, lastGoodAt: () => null };
 
 let host: { setBrightness: ReturnType<typeof vi.fn>; goDark: ReturnType<typeof vi.fn> } & HomeboardBridge;
 /** What the stand-in Home was pressed for. */
@@ -79,6 +80,7 @@ beforeEach(() => {
   nowMs = MORNING;
   live = true;
   taps = [];
+  pokeNow.mockClear();
   host = {
     setBrightness: vi.fn(() => true), goDark: vi.fn(() => true), getHealth: () => 'null', version: () => 'test',
   };
@@ -88,6 +90,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   delete window.Homeboard;
 });
 
@@ -481,5 +484,36 @@ describe('stylesheet', () => {
     expect(css).not.toMatch(/:has\(/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{8}\b/);
     expect(css).not.toMatch(/^\s*&/m);
+  });
+});
+
+describe('Screen notes quick check', () => {
+  const revAnswer = (n: number) => new Response(JSON.stringify({ rev: n }), { status: 200 });
+
+  it('pokes the poller when the notes revision moves, and stops checking at night', async () => {
+    let n = 1;
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(n));
+    vi.stubGlobal('fetch', fetchMock);
+    renderScreen(stateWith());
+    await advance(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(pokeNow).not.toHaveBeenCalled();
+    n = 2;
+    await advance(3 * SEC);
+    expect(pokeNow).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/display/notes-rev');
+  });
+
+  it('does not check while the screen is dark, and stops when the screen unmounts', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    nowMs = NIGHT;
+    const view = renderScreen(stateWith());
+    expect(mode()).toBe('night-dark');
+    await advance(10 * SEC);
+    expect(fetchMock).not.toHaveBeenCalled();
+    view.unmount();
+    await advance(10 * SEC);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
