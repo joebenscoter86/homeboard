@@ -96,10 +96,13 @@ async function logDrop(db: D1Database, at: string, sender: string | null, detail
     .run();
 }
 
+/** The rate-limit test, shared by the count and the write batch so the two cannot drift. Binds: sender, since. */
+const ACCEPTED_SINCE = "sender = ? AND outcome = 'accepted' AND at > ?";
+
 /** Notes accepted from `name` since `since` (an ISO time), read from the log. */
 async function acceptedSince(db: D1Database, name: string, since: string): Promise<number> {
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM sms_log WHERE sender = ? AND outcome = 'accepted' AND at > ?")
+    .prepare(`SELECT COUNT(*) AS n FROM sms_log WHERE ${ACCEPTED_SINCE}`)
     .bind(name, since)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -123,7 +126,7 @@ async function writeNote(
   const expiresAt = new Date(note.now + NOTE_LIFETIME_MS).toISOString();
   const since = new Date(note.now - RATE_WINDOW_MS).toISOString();
   const allowed = `NOT EXISTS (SELECT 1 FROM sms_events WHERE event_id = ?)
-    AND (SELECT COUNT(*) FROM sms_log WHERE sender = ? AND outcome = 'accepted' AND at > ?) < ?`;
+    AND (SELECT COUNT(*) FROM sms_log WHERE ${ACCEPTED_SINCE}) < ?`;
   const allowedParams = [note.eventId, note.author, since, RATE_LIMIT];
   await db.batch([
     db
