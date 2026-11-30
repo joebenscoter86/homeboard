@@ -57,7 +57,7 @@ const device = (over: Partial<Device> = {}): Device => ({
 });
 const settings = (over: Partial<SettingsData> = {}): SettingsData => ({
   timezone: 'America/Los_Angeles', location: { lat: null, lon: null }, filmingUntil: null, filmingNames: [], photoSenders: [],
-  photoAddress: null, ...over,
+  photoAddress: null, smsNumber: null, smsSenders: [], ...over,
 });
 
 const jpeg = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
@@ -804,6 +804,138 @@ describe('Settings', () => {
 
       expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Domain must be a domain name, such as example.com');
       expect(screen.getByText('Email-in is off.')).toBeTruthy();
+    });
+  });
+
+  describe('Text a note', () => {
+    const EXPLAINER = 'Only these numbers can put a note on the fridge. Texts from any other number are ignored.';
+
+    it('shows the number, the sender rows, "Add sender" and the explanation', async () => {
+      fakeApi({
+        'GET /api/app/settings': () => settings({ smsNumber: '+15550100000', smsSenders: [{ phone: '+15550100001', name: 'Alex' }] }),
+      });
+      render(<Settings />);
+
+      expect(await screen.findByDisplayValue('+15550100000')).toBeTruthy();
+      expect(screen.getByLabelText('Phone 1')).toHaveProperty('value', '+15550100001');
+      expect(screen.getByLabelText('Name 1')).toHaveProperty('value', 'Alex');
+      expect(screen.getByRole('button', { name: 'Add sender' })).toBeTruthy();
+      expect(screen.getByText(EXPLAINER)).toBeTruthy();
+    });
+
+    it('saves the number', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings(),
+        'PUT /api/app/settings/smsNumber': () => ({ value: '+15550100000' }),
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Number notes are texted to');
+      type('Number notes are texted to', '555-010-0000');
+      click('Save number');
+
+      await screen.findByText('Number saved.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsNumber').map((c) => c.body)).toEqual([{ value: '555-010-0000' }]);
+      expect(screen.getByLabelText('Number notes are texted to')).toHaveProperty('value', '+15550100000');
+    });
+
+    it('turns texting off when the number is cleared', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings({ smsNumber: '+15550100000' }),
+        'PUT /api/app/settings/smsNumber': () => ({ value: null }),
+      });
+      render(<Settings />);
+
+      await screen.findByDisplayValue('+15550100000');
+      type('Number notes are texted to', ' ');
+      click('Save number');
+
+      await screen.findByText('Number saved.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsNumber').map((c) => c.body)).toEqual([{ value: null }]);
+    });
+
+    it('adds a sender and shows the number as the server normalized it', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings(),
+        'PUT /api/app/settings/smsSenders': () => ({ value: [{ phone: '+15550100001', name: 'Alex' }] }),
+      });
+      render(<Settings />);
+
+      await screen.findByRole('button', { name: 'Add sender' });
+      click('Add sender');
+      type('Phone 1', '555-010-0001');
+      type('Name 1', 'Alex');
+      click('Save texters');
+
+      await screen.findByText('Texters saved.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsSenders').map((c) => c.body)).toEqual([
+        { value: [{ phone: '555-010-0001', name: 'Alex' }] },
+      ]);
+      expect(screen.getByLabelText('Phone 1')).toHaveProperty('value', '+15550100001');
+    });
+
+    it('removes a sender and saves the list without it', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings({
+          smsSenders: [{ phone: '+15550100001', name: 'Alex' }, { phone: '+15550100002', name: 'Sam' }],
+        }),
+        'PUT /api/app/settings/smsSenders': (call) => call.body as object,
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Phone 2');
+      click('Remove sender 1');
+      click('Save texters');
+
+      await screen.findByText('Texters saved.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsSenders').map((c) => c.body)).toEqual([
+        { value: [{ phone: '+15550100002', name: 'Sam' }] },
+      ]);
+      expect(screen.queryByLabelText('Phone 2')).toBeNull();
+    });
+
+    it('names the row the person sees when the server refuses a sender, without the setting path', async () => {
+      fakeApi({
+        'GET /api/app/settings': () => settings({
+          smsSenders: [{ phone: '', name: '' }, { phone: '+15550100001', name: 'Alex' }, { phone: '+15550100002', name: 'Sam' }],
+        }),
+        'PUT /api/app/settings/smsSenders': () => failure('smsSenders[1].phone must be a phone number in E.164 form', 400),
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Phone 3');
+      click('Save texters');
+
+      // The blank first row is not sent, so the Worker says index 1; the person's row is 3.
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Phone 3 must be a phone number in E.164 form');
+    });
+
+    it('asks for the missing half of a row before it saves anything', async () => {
+      const calls = fakeApi({
+        'GET /api/app/settings': () => settings({ smsSenders: [{ phone: '+15550100001', name: 'Alex' }, { phone: '', name: '' }] }),
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Phone 2');
+      type('Phone 2', '+15550100002');
+      click('Save texters');
+
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Name 2 is needed.');
+      expect(sent(calls, 'PUT', '/api/app/settings/smsSenders')).toEqual([]);
+    });
+
+    it('shows the server\'s message when it refuses the number', async () => {
+      fakeApi({
+        'GET /api/app/settings': () => settings(),
+        'PUT /api/app/settings/smsNumber': () => failure('smsNumber must be a phone number', 400),
+      });
+      render(<Settings />);
+
+      await screen.findByLabelText('Number notes are texted to');
+      type('Number notes are texted to', 'nope');
+      click('Save number');
+
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'SmsNumber must be a phone number');
     });
   });
 

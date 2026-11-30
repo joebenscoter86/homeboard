@@ -25,7 +25,8 @@ const photos: PhotoRef[] = [
 let nowMs = MORNING;
 let live = true;
 const clock = { now: () => nowMs, update() {}, isLive: () => live };
-const poller = { start() {}, stop() {}, pokeNow() {}, lastGoodAt: () => null };
+const pokeNow = vi.fn();
+const poller = { start() {}, stop() {}, pokeNow, lastGoodAt: () => null };
 
 let host: { setBrightness: ReturnType<typeof vi.fn>; goDark: ReturnType<typeof vi.fn> } & HomeboardBridge;
 /** What the stand-in Home was pressed for. */
@@ -79,6 +80,7 @@ beforeEach(() => {
   nowMs = MORNING;
   live = true;
   taps = [];
+  pokeNow.mockClear();
   host = {
     setBrightness: vi.fn(() => true), goDark: vi.fn(() => true), getHealth: () => 'null', version: () => 'test',
   };
@@ -88,6 +90,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   delete window.Homeboard;
 });
 
@@ -98,7 +101,7 @@ describe('Screen modes', () => {
     expect(document.querySelector('.stand-in')).not.toBeNull();
   });
 
-  it('shows photos after 5 min without a touch, and Home again on a touch', async () => {
+  it('shows the board after 5 min without a touch, and Home again on a touch', async () => {
     renderScreen(stateWith());
     await advance(5 * MIN - 5 * SEC);
     expect(mode()).toBe('interactive');
@@ -107,21 +110,23 @@ describe('Screen modes', () => {
     expect(document.querySelector('.stand-in')).toBeNull();
     expect(document.querySelector('.slides img')).not.toBeNull();
 
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     expect(mode()).toBe('interactive');
   });
 
-  it('does not show photos when there are none, and leaves them when they are all gone', async () => {
+  it('shows the board after 5 min with no photos too, and stays on it when the photos are all gone', async () => {
     const none = renderScreen(stateWith({ photos: [] }));
-    await advance(10 * MIN);
-    expect(mode()).toBe('interactive');
+    await advance(5 * MIN);
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
     none.unmount();
 
     const some = renderScreen(stateWith());
     await advance(6 * MIN);
     expect(mode()).toBe('photos');
     some.setState(stateWith({ photos: [] }));
-    expect(mode()).toBe('interactive');
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
   });
 
   it('leaves photos when the kiosk sees someone, whatever time it stamps on it', async () => {
@@ -152,7 +157,7 @@ describe('a touch that wakes the screen', () => {
     expect(mode()).toBe('photos');
 
     // The finger goes down on the photo; Home is drawn at once, and the tap's click lands on its Mark button.
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     fireEvent.click(button('Mark'));
     expect(taps).toEqual([]);
 
@@ -164,7 +169,7 @@ describe('a touch that wakes the screen', () => {
   it('does not press a button that a touch on photos lands on, either', async () => {
     renderScreen(stateWith());
     await advance(6 * MIN);
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     const handler = vi.fn();
     button('Week').addEventListener('click', handler);
     fireEvent.click(button('Week'));
@@ -175,7 +180,7 @@ describe('a touch that wakes the screen', () => {
   it('lets a click through that comes long after: it is not the wake touch', async () => {
     renderScreen(stateWith());
     await advance(6 * MIN);
-    await touch(document.querySelector('.photo-mode')!);
+    await touch(document.querySelector('.board')!);
     await advance(2 * SEC);
     fireEvent.click(button('Mark'));
     expect(taps).toEqual(['mark']);
@@ -290,14 +295,15 @@ describe('the bottom bar', () => {
     await presence();
     expect(mode()).toBe('photos');
 
-    await touch(document.querySelector('.photo-mode')!); // a touch is what ends it
+    await touch(document.querySelector('.board')!); // a touch is what ends it
     expect(mode()).toBe('interactive');
   });
 
-  it('Photos does nothing without photos', () => {
+  it('Photos opens the board without photos too', () => {
     renderScreen(stateWith({ photos: [] }));
     press(button('Photos'));
-    expect(mode()).toBe('interactive');
+    expect(mode()).toBe('photos');
+    expect(document.querySelector('.board-empty')).not.toBeNull();
   });
 
   it('keeps the view the buttons chose: Week and Month are screens of their own, Days shows Home, Add the sheet over it', () => {
@@ -456,7 +462,7 @@ describe('pixel shift', () => {
     await advance(6 * MIN);
     expect(mode()).toBe('photos');
     expect(shifter()!.style.transform).toMatch(/translate/);
-    expect(shifter()!.querySelector('.photo-mode')).not.toBeNull();
+    expect(shifter()!.querySelector('.board')).not.toBeNull();
   });
 });
 
@@ -478,5 +484,65 @@ describe('stylesheet', () => {
     expect(css).not.toMatch(/:has\(/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{8}\b/);
     expect(css).not.toMatch(/^\s*&/m);
+  });
+});
+
+describe('Screen notes quick check', () => {
+  const revAnswer = (n: number) => new Response(JSON.stringify({ rev: n }), { status: 200 });
+
+  it('pokes the poller when the notes revision moves, and stops checking at night', async () => {
+    let n = 1;
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(n));
+    vi.stubGlobal('fetch', fetchMock);
+    renderScreen(stateWith());
+    await advance(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(pokeNow).not.toHaveBeenCalled();
+    n = 2;
+    await advance(3 * SEC);
+    expect(pokeNow).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/display/notes-rev');
+  });
+
+  it('keeps checking by day, then stops once the screen turns night-dark', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    renderScreen(stateWith());
+    await advance(0);
+    await advance(9 * SEC);
+    expect(mode()).not.toBe('night-dark');
+    const byDay = fetchMock.mock.calls.length;
+    expect(byDay).toBeGreaterThan(1); // it really is checking
+
+    nowMs = NIGHT; // the clock jumps to 22:31; the screen's next look at the mode turns it dark
+    await advance(2 * SEC + 1);
+    await advance(3 * SEC + 1); // let a check that was already waiting go by
+    expect(mode()).toBe('night-dark');
+    const atDark = fetchMock.mock.calls.length;
+    await advance(10 * SEC);
+    expect(fetchMock).toHaveBeenCalledTimes(atDark);
+  });
+
+  it('does not start checking when the screen is already night-dark', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    nowMs = NIGHT;
+    renderScreen(stateWith());
+    expect(mode()).toBe('night-dark');
+    await advance(10 * SEC);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stops checking when the screen unmounts by day', async () => {
+    const fetchMock = vi.fn(async (_url: string) => revAnswer(1));
+    vi.stubGlobal('fetch', fetchMock);
+    const view = renderScreen(stateWith());
+    await advance(0);
+    await advance(6 * SEC);
+    const before = fetchMock.mock.calls.length;
+    expect(before).toBeGreaterThan(1);
+    view.unmount();
+    await advance(10 * SEC);
+    expect(fetchMock).toHaveBeenCalledTimes(before);
   });
 });

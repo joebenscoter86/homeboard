@@ -545,6 +545,23 @@ describe('/api/app/settings', () => {
     }
   });
 
+  it('normalizes the texting senders and number before saving them', async () => {
+    const { db, put } = await setup();
+
+    const res = await put('/api/app/settings/smsSenders', { value: [{ phone: '(555) 010-0001', name: ' Alex ' }] });
+
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ value: [{ phone: '+15550100001', name: 'Alex' }] });
+    expect((await getSettings(db)).smsSenders).toEqual([{ phone: '+15550100001', name: 'Alex' }]);
+    expect((await json(await put('/api/app/settings/smsNumber', { value: '555-010-0099' }))).value).toBe('+15550100099');
+    expect((await getSettings(db)).smsNumber).toBe('+15550100099');
+    expect((await json(await put('/api/app/settings/smsNumber', { value: null }))).value).toBeNull();
+
+    // What cannot be tidied is refused.
+    expect((await put('/api/app/settings/smsNumber', { value: '12345' })).status).toBe(400);
+    expect((await put('/api/app/settings/smsSenders', { value: [{ phone: 'abc', name: 'Alex' }] })).status).toBe(400);
+  });
+
   it('refuses a typed photo address, so only the generator sets one, and turns email-in off with null', async () => {
     const { db, get, put } = await setup();
     expect((await json(await get('/api/app/settings'))).photoAddress).toBeNull();

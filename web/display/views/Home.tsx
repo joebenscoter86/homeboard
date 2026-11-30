@@ -7,13 +7,14 @@ import { useState } from 'preact/hooks';
 import { BottomBar } from '../components/BottomBar';
 import { Clock } from '../components/Clock';
 import { DayColumn } from '../components/DayColumn';
-import { NoteCard } from '../components/NoteCard';
+import { StickyNote } from '../components/StickyNote';
 import { TopBar } from '../components/TopBar';
 import { Weather } from '../components/Weather';
 import { useDisplay } from '../context';
 import { resolveTimers, withTimeout } from '../http';
 import { layoutDays } from '../logic/layout';
 import { usePersonFilter } from '../personFilter';
+import { useArrivals } from '../useArrivals';
 import { useServerNow } from '../useServerNow';
 import type { ViewProps } from '../viewProps';
 import { DaySheet } from './DaySheet';
@@ -40,6 +41,7 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   });
   const people = new Map(state.people.map((p) => [p.id, p]));
   const notes = state.notes.filter((note) => !dismissed.has(note.id));
+  const arrivals = useArrivals(state.notes);
 
   /** Hides the note at once and tells the Worker; if that fails the note comes back, since the next state would show it again anyway. */
   async function dismiss(id: string): Promise<void> {
@@ -73,7 +75,7 @@ export function Home({ personFilter, ...bar }: HomeProps) {
         <Clock nowMs={nowMs} tz={tz} />
         <Weather weather={state.weather} nowMs={nowMs} />
         {notes.slice(0, MAX_NOTES).map((note) => (
-          <NoteCard key={note.id} note={note} tz={tz} nowMs={nowMs} onDismiss={(id) => void dismiss(id)} />
+          <StickyNote key={note.id} note={note} tz={tz} nowMs={nowMs} arrived={arrivals.has(note.id)} onDismiss={(id) => void dismiss(id)} />
         ))}
         {notes.length > MAX_NOTES && <p class="more-notes">{`+${notes.length - MAX_NOTES} more notes`}</p>}
       </section>

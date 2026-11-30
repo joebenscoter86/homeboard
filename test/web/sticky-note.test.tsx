@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Note } from '@shared/types';
+import { StickyNote } from '../../web/display/components/StickyNote';
+import { stickyLook, textSizeClass } from '../../web/display/logic/sticky';
+import { useArrivals } from '../../web/display/useArrivals';
+import css from '../../web/display/styles.css?raw';
+
+afterEach(cleanup);
+
+const NOW = Date.parse('2026-10-22T14:00:00Z');
+const note = (extra: Partial<Note> = {}): Note => ({
+  id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z', ...extra,
+});
+const draw = (extra: Partial<Parameters<typeof StickyNote>[0]> = {}) =>
+  render(<StickyNote note={note()} tz="America/Los_Angeles" nowMs={NOW} arrived={false} {...extra} />);
+
+describe('stickyLook', () => {
+  it('is the same for the same id', () => {
+    expect(stickyLook('a')).toEqual(stickyLook('a'));
+  });
+
+  it('keeps the tilt within 4 degrees and uses all four papers', () => {
+    const papers = new Set<number>();
+    for (let i = 0; i < 200; i++) {
+      const look = stickyLook(`id-${i}-${Math.random()}`);
+      expect(look.tiltDeg).toBeGreaterThanOrEqual(-4);
+      expect(look.tiltDeg).toBeLessThanOrEqual(4);
+      papers.add(look.paper);
+    }
+    expect([...papers].sort()).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('textSizeClass', () => {
+  it('steps down as the text grows, counting code points', () => {
+    expect(textSizeClass('buy milk')).toBe('sticky-l');
+    expect(textSizeClass('x'.repeat(140))).toBe('sticky-s');
+    expect(textSizeClass('😀'.repeat(20))).toBe('sticky-l');
+  });
+
+  it('pins the breakpoints measured in Chrome (40 and 90 code points)', () => {
+    expect(textSizeClass('x'.repeat(40))).toBe('sticky-l');
+    expect(textSizeClass('x'.repeat(41))).toBe('sticky-m');
+    expect(textSizeClass('x'.repeat(90))).toBe('sticky-m');
+    expect(textSizeClass('x'.repeat(91))).toBe('sticky-s');
+  });
+});
+
+describe('StickyNote', () => {
+  it('shows the text and the byline', () => {
+    draw();
+    expect(screen.getByText('Dinner is in the oven')).toBeTruthy();
+    expect(screen.getByText('Sam · 6:48am')).toBeTruthy();
+  });
+
+  it('has no byline when there is no author', () => {
+    draw({ note: note({ author: '' }) });
+    expect(document.querySelector('.byline')).toBeNull();
+  });
+
+  it('carries the stick class only when it has just arrived', () => {
+    draw({ arrived: true });
+    expect(document.querySelector('.sticky')!.classList.contains('sticky-arrived')).toBe(true);
+    cleanup();
+    draw();
+    expect(document.querySelector('.sticky')!.classList.contains('sticky-arrived')).toBe(false);
+  });
+
+  it('tilts by its look and takes its paper and text size from the note', () => {
+    draw();
+    const el = document.querySelector('.sticky') as HTMLElement;
+    expect(el.getAttribute('style')).toContain(`rotate(${stickyLook('n1').tiltDeg}deg)`);
+    expect(el.classList.contains(`paper-${stickyLook('n1').paper}`)).toBe(true);
+    expect(el.classList.contains('sticky-l')).toBe(true);
+  });
+
+  it('has a dismiss button only with a handler, and passes it the id', () => {
+    draw();
+    expect(screen.queryByRole('button', { name: 'Dismiss note' })).toBeNull();
+    cleanup();
+    const onDismiss = vi.fn();
+    draw({ onDismiss });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    expect(onDismiss).toHaveBeenCalledWith('n1');
+  });
+});
+
+describe('useArrivals', () => {
+  const seen: ReadonlySet<string>[] = [];
+  function Probe({ ids }: { ids: string[] }) {
+    seen.push(useArrivals(ids.map((id) => note({ id }))));
+    return null;
+  }
+  const last = () => [...seen[seen.length - 1]!];
+
+  it('reports nothing on the first render, then only the ids that are new', () => {
+    seen.length = 0;
+    const { rerender } = render(<Probe ids={['a', 'b']} />);
+    expect(last()).toEqual([]);
+    act(() => rerender(<Probe ids={['c', 'a', 'b']} />));
+    expect(last()).toEqual(['c']);
+    act(() => rerender(<Probe ids={['c', 'a', 'b']} />));
+    expect(last()).toEqual([]);
+  });
+});
+
+describe('sticky styles', () => {
+  it('plays the stick animation once, on transform and opacity only', () => {
+    const arrived = css.match(/\.sticky-arrived\s*\{[^}]*\}/)![0];
+    expect(arrived).toMatch(/animation-iteration-count:\s*1\b/);
+    const frames = css.match(/@keyframes stick\s*\{(?:[^{}]*\{[^}]*\})+\s*\}/)![0];
+    const props = [...frames.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(new Set(props)).toEqual(new Set(['transform', 'opacity']));
+  });
+
+  it('keeps the paper flat, in 6-digit hex, with no shadow', () => {
+    const papers = [...css.matchAll(/\.paper-\d\s*\{([^}]*)\}/g)];
+    expect(papers).toHaveLength(4);
+    for (const [, body] of papers) {
+      expect(body).toMatch(/background:\s*#[0-9a-f]{6}\s*;/i);
+      expect(body).not.toMatch(/shadow/);
+    }
+    expect(css.match(/\.sticky\s*\{[^}]*\}/)![0]).not.toMatch(/box-shadow/);
+  });
+
+  it('keeps the byline out of the clipped area: text shrinks to the room left, the byline is pinned', () => {
+    const board = css.match(/\.sticky-board\s*\{[^}]*\}/)![0];
+    expect(board).toMatch(/display:\s*flex/);
+    expect(board).toMatch(/flex-direction:\s*column/);
+    expect(board).toMatch(/height:\s*190px/);
+    const text = css.match(/\.sticky-board \.sticky-text\s*\{[^}]*\}/)![0];
+    expect(text).toMatch(/flex:\s*1\b/);
+    expect(text).toMatch(/min-height:\s*0\b/);
+    expect(text).toMatch(/overflow:\s*hidden/);
+    expect(css.match(/\.sticky-board \.byline\s*\{[^}]*\}/)![0]).toMatch(/flex:\s*none/);
+  });
+
+  it('pins the text sizes that were measured to fit a 140-character note on the board', () => {
+    const size = (cls: string) => Number(css.match(new RegExp(`\\.${cls} \\.sticky-text\\s*\\{\\s*font-size:\\s*(\\d+)px`))![1]);
+    expect(size('sticky-l')).toBe(28);
+    expect(size('sticky-m')).toBe(22);
+    expect(size('sticky-s')).toBe(18);
+  });
+
+  it('loads the handwriting font from the bundle', () => {
+    expect(css).toMatch(/@font-face\s*\{[^}]*Caveat[^}]*font-display:\s*block/);
+  });
+});

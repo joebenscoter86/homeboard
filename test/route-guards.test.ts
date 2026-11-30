@@ -13,8 +13,11 @@ import { AUD, PAGE_ORIGIN, TEAM } from './helpers/access';
 /** Encoded LF, CR, LINE SEPARATOR and PARAGRAPH SEPARATOR. */
 const TERMINATORS = ['%0A', '%0D', '%E2%80%A8', '%E2%80%A9'];
 
-/** The routes that need no login: the health check, and pairing, which a frame reaches before it has a cookie. */
-const PUBLIC_ROUTES = ['GET /api/health', 'POST /api/pair/start', 'GET /api/pair/status'];
+/**
+ * The routes that need no login: the health check; pairing, which a frame reaches before it has a
+ * cookie; and the Telnyx webhook, which Telnyx cannot log in to and which checks its own signature.
+ */
+const PUBLIC_ROUTES = ['GET /api/health', 'POST /api/pair/start', 'GET /api/pair/status', 'POST /api/sms/telnyx'];
 
 const untouchable = (name: string): unknown =>
   new Proxy({}, {

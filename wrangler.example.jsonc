@@ -31,6 +31,9 @@
   // Never add DEV_BYPASS_ACCESS here: it belongs only in your local .dev.vars.
   "vars": {
     "APP_VERSION": "0.1.0",
+    // Notes by text (src/routes/sms.ts): the public key from the Telnyx portal, base64. It is not
+    // secret, but it is per account. Left out, POST /api/sms/telnyx answers 404.
+    // "TELNYX_PUBLIC_KEY": "<telnyx-public-key-base64>",
     "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
     "ACCESS_AUD": "<aud>"
   },

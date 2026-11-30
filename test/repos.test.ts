@@ -12,9 +12,11 @@ import {
   familyCalendar,
   getCalendar,
   getNote,
+  getNotesRev,
   getPerson,
   listCalendars,
   listNotes,
+  listOpenNotes,
   listPeople,
   updateCalendar,
   updatePerson,
@@ -265,6 +267,27 @@ describe('notes', () => {
     expect(await deleteNote(db, 'n1')).toBe(false);
   });
 
+  it('counts every change to the notes in the notes revision', async () => {
+    const db = makeD1();
+    expect(await getNotesRev(db)).toBe(0);
+
+    await createNote(db, note);
+    expect(await getNotesRev(db)).toBe(1);
+    await dismissNote(db, 'n1', '2026-10-22T11:00:00.000Z');
+    expect(await getNotesRev(db)).toBe(2);
+    await deleteNote(db, 'n1');
+    expect(await getNotesRev(db)).toBe(3);
+  });
+
+  it('leaves the notes revision alone when no note changed', async () => {
+    const db = makeD1();
+    await createNote(db, note);
+
+    expect(await dismissNote(db, 'missing', '2026-10-22T11:00:00.000Z')).toBe(false);
+    expect(await deleteNote(db, 'missing')).toBe(false);
+    expect(await getNotesRev(db)).toBe(1);
+  });
+
   it('stores an expiry, and lists newest first', async () => {
     const db = makeD1();
     await createNote(db, note);
@@ -274,5 +297,24 @@ describe('notes', () => {
 
     expect(later.expiresAt).toBe('2026-10-23T12:00:00.000Z');
     expect((await listNotes(db)).map((n) => n.id)).toEqual(['n2', 'n1']);
+  });
+
+  it('lists open notes: skips dismissed and expired ones, newest first, at most 100', async () => {
+    const db = makeD1();
+    const now = Date.parse('2026-10-22T12:00:00.000Z');
+    const at = (i: number) => new Date(now - 1_000_000 + i * 1000).toISOString();
+    for (let i = 0; i < 101; i++) {
+      await createNote(db, { id: `n${String(i).padStart(3, '0')}`, text: `note ${i}`, author: 'Alex', createdAt: at(i) });
+    }
+    await createNote(db, { id: 'old', text: 'gone', author: 'Sam', createdAt: at(500), expiresAt: new Date(now - 1).toISOString() });
+    await createNote(db, { id: 'done', text: 'done', author: 'Sam', createdAt: at(501) });
+    await dismissNote(db, 'done', new Date(now).toISOString());
+
+    const open = await listOpenNotes(db, now);
+    expect(open).toHaveLength(100);
+    expect(open[0]!.id).toBe('n100');
+    expect(open[99]!.id).toBe('n001');
+    expect(open.map((n) => n.id)).not.toContain('old');
+    expect(open.map((n) => n.id)).not.toContain('done');
   });
 });

@@ -1,7 +1,7 @@
 // What the fridge frame polls. Every route here is behind `deviceAuth` (see worker.ts).
 import { Hono } from 'hono';
-import { listCalendars, listPeople } from '../db/repos';
-import { fromDb, type NoteRow, type PhotoRow } from '../db/rows';
+import { getNotesRev, listCalendars, listOpenNotes, listPeople } from '../db/repos';
+import { fromDb, type PhotoRow } from '../db/rows';
 import { getSettings } from '../db/settings';
 import { listEventsInRange, listPhotoCandidates } from '../display/queries';
 import { buildDisplayState, isFilming, storedEventBounds } from '../display/state';
@@ -42,13 +42,14 @@ async function listPhotos(
   return buildPlaylist(rows, now, MAX_PHOTOS, tz).map((ref) => ({ ...ref, source: sources.get(ref.id)! }));
 }
 
-/** Notes that have not been dismissed, newest first; the state drops the expired ones. */
-async function listOpenNotes(db: D1Database): Promise<NoteRow[]> {
-  const { results } = await db
-    .prepare('SELECT * FROM notes WHERE dismissed_at IS NULL ORDER BY created_at DESC, id')
-    .all<Record<string, unknown>>();
-  return results.map((raw) => fromDb<NoteRow>(raw));
-}
+/**
+ * The notes revision, for the fridge's quick check: one row read, so it can ask every few seconds
+ * and fetch the whole state only when the number moves.
+ */
+displayRoutes.get('/notes-rev', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ rev: await getNotesRev(c.env.DB) });
+});
 
 /**
  * The display state. It answers from the database alone: weather is read from its cache, which the
@@ -65,7 +66,7 @@ displayRoutes.get('/state', async (c) => {
     listPeople(db),
     listCalendars(db),
     listEventsInRange(db, storedEventBounds(now, settings.timezone)),
-    listOpenNotes(db),
+    listOpenNotes(db, now),
     listPhotos(db, { now, tz: settings.timezone, filming: isFilming(settings, now) }),
     readCachedWeather(db, settings.location, settings.timezone),
   ]);

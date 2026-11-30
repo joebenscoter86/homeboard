@@ -76,6 +76,8 @@ beforeEach(() => {
   pokeNow.mockClear();
   onClose.mockClear();
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+    // The screen's notes quick check runs beside the sheet; it is not one of the sheet's requests.
+    if (url === '/api/display/notes-rev') return new Response(JSON.stringify({ rev: 1 }), { status: 200 });
     const call = { url, method: init.method, body: JSON.parse(String(init.body ?? 'null')) };
     calls.push(call);
     return reply(call);

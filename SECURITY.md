@@ -96,6 +96,12 @@ and what was fixed or accepted, is in [docs/security-review.md](docs/security-re
   - its header From matches that sender.
 
   Images only, size-capped. "New address" on the phone page turns the old address off at once.
+- **Texting a note** (optional, off unless `TELNYX_PUBLIC_KEY` is set) takes a text only when its
+  Ed25519 signature checks out (within 5 minutes), it was sent to this deploy's number, and its
+  sender is on the allowlist; a Telnyx event id is used once, and a sender gets at most 30 notes an
+  hour. Other texts are dropped with an empty 200. A spoofed caller ID can still post a fake sticky
+  note as an allowed sender (140 characters, nothing else read or written). Accepted by the owner
+  on 2026-11-29: N6 in [docs/security-review.md](docs/security-review.md).
 - **Secrets** (the service-account key, the ntfy topic and, if set, `ACCESS_ALLOWED_EMAILS`) are
   Worker secrets. Household data, the photo-sender allowlist included, lives in D1, not in the code.
 - **Alerts** say what's wrong, never which frame or calendar: ntfy is a third party's server.

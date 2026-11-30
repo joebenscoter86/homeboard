@@ -4,7 +4,8 @@ Everything server-side lives on your human's Cloudflare account:
 - the Worker;
 - its database (D1) and photo bucket (R2);
 - the login gate for the phone page (Access);
-- optionally, photos by email (Email Routing).
+- optionally, photos by email (Email Routing);
+- optionally, notes by text message (Telnyx).
 
 Every step marked **Ask** is a stop-and-ask point ([CLAUDE.md](../../CLAUDE.md#stop-and-ask-points)).
 Your human does every login. Only config and secrets change, never code.
@@ -164,7 +165,8 @@ Cloudflare Zero Trust dashboard.
    URI Path equals `/api/pair/start` (and request method `POST`, if the form offers it; the route
    takes nothing else); counted per IP; more than **5 requests per 10 seconds**; action **Block**
    for 10 seconds or longer (on the Free plan, 10 seconds is all it offers). A frame waiting on the
-   phone asks at most once every 10 s, so this never blocks your own. Cover only that route.
+   phone asks at most once every 10 s, so this never blocks your own. Cover only that route, unless you
+   turn on [texting a note](#text-a-note-telnyx-optional) on the Free plan, which widens this rule.
    - Arming already refuses every start outside the 10-minute window a parent opens on the phone
      ([Pair the frame](#pair-the-frame)).
    - The rule slows someone flooding starts inside the window. A flood could keep pushing your
@@ -181,10 +183,11 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-- `db:migrate:remote` applies the files in `migrations/` (0001 to 0007 today) to the `homeboard`
+- `db:migrate:remote` applies the files in `migrations/` (0001 to 0009 today) to the `homeboard`
   database.
 - **Migrate first, then deploy, every time.** A Worker deployed ahead of its migrations fails on
-  the columns it expects: pairing needs 0006, and adding an event from the fridge needs 0007.
+  the columns it expects. Pairing needs 0006, adding an event from the fridge needs 0007, and
+  texted notes and the fast notes check need 0008 and 0009.
 - `deploy` runs `vite build`, then `wrangler deploy`.
 - After any change to `wrangler.jsonc`, run `npm run deploy` again.
 
@@ -225,6 +228,9 @@ change to Access, the WAF or `wrangler.jsonc`. **Don't pair a frame until every 
       `/api/pair/status`.
 - [ ] `npx wrangler secret list` shows no `DEV_BYPASS_ACCESS`, and `wrangler.jsonc` has none under
       `vars`.
+- [ ] If texting a note is on: a rate-limiting rule covers `POST /api/sms/telnyx` (per IP, Block;
+      on the Free plan it is the pair/start rule, widened), and `/api/sms/telnyx` is not under the
+      Access paths ([Text a note](#text-a-note-telnyx-optional)).
 - [ ] If email-in is on: exactly the one address from the Settings tab routes to the Worker, and
       there's no catch-all ([Email routing](#email-routing-optional)).
 
@@ -334,3 +340,94 @@ Limits and known issues:
 - **If the log says `unusable output: progressive JPEG`,** the Images binding is returning a JPEG
   the frame can't take. Config can't fix this; it needs a code change. Tell your human, and offer
   to open an issue.
+
+## Text a note (Telnyx, optional)
+
+Family members text a short note to one phone number, and it shows as a sticky note on the fridge
+board within about 5 seconds. This needs a first deploy (Telnyx must reach the Worker) and a Telnyx
+account. Telnyx is a separate company with its own account and bill. **Every Telnyx step is your
+human's, and each one is an Ask.** They do the sign-up, the identity checks, the card and the
+purchase themselves. Don't type their password or card, and don't buy anything for them.
+
+**How a text is trusted.** Telnyx posts each incoming text to `POST /api/sms/telnyx`. That route is
+outside Access (Telnyx can't log in) and outside the device cookie, so it has its own guard
+(`src/routes/sms.ts`). A text becomes a note only when all of these hold:
+1. `TELNYX_PUBLIC_KEY` is set (otherwise the route answers 404 and texting is off);
+2. the body is at most 64 KB, and its Ed25519 signature checks out
+   (`telnyx-signature-ed25519` over `<timestamp>|<body>`), with a `telnyx-timestamp` within 5
+   minutes of the Worker's clock;
+3. the text was sent to your Telnyx number, from a number on the sender list;
+4. Telnyx's event id hasn't been seen before (Telnyx retries, so one text makes one note);
+5. the sender has made fewer than 30 notes this hour.
+
+Anything else is dropped: the Worker answers 200 with an empty body, and the sender gets no reply.
+A bad or missing signature, a body over the 64 KB cap (declared or streamed) and a stale or
+future timestamp each get 401 with an empty body. Logs show phone numbers as only their last
+two digits, and never the text of a dropped message. A note is cut at a word with "…" past 140
+characters, and a texted note stays until someone taps it off, or for a week at most.
+
+**Spoofing is possible.** Anyone who can fake an allowed sender's caller ID can put a fake note on
+the fridge. Nothing else is read or written, and the 140-character cap and the hourly limit bound
+it. Tell your human, and keep the sender list short.
+
+**What Telnyx costs, and what its Trial account does.** A local number costs about $1 a month.
+- A **Trial** account accepts texts from only one phone: the one verified at sign-up. Texts from any
+  other number are dropped silently, with no error anywhere. One sender is fine on Trial.
+- **Two or more senders need a Paid account.** When this was written, upgrading made Telnyx ask
+  for two-factor sign-in, a verified mobile number, a service address and a card payment. That may
+  change.
+- A Trial number is taken back **after 30 days** unless the account is upgraded.
+
+Steps, in order:
+1. **Create a Telnyx account (Ask).** Your human signs up at telnyx.com. Use Trial for one sender,
+   and upgrade to Paid for two or more (see above).
+2. **Buy one local number that can receive texts (Ask).** Your human picks it in the Telnyx portal
+   (Numbers, then Search and buy; Telnyx moves its menus around, so go by the names), with SMS turned on. It's about $1 a month, so **state the cost
+   and wait for a yes before the purchase.** Your human saves the number only for step 6; it's
+   household data, so it doesn't go in a file in the repo or in chat.
+3. **Create a messaging profile (Ask).** In the portal's Messaging section, add a profile. Set its
+   webhook URL to `https://<worker-host>/api/sms/telnyx`, with `<worker-host>` your Worker's one
+   hostname. Under the profile's allowed destinations, allow only the **United States**: nothing is
+   ever sent, so no other country is needed.
+4. **Attach the number to the profile (Ask).** In the portal, assign the number to that messaging
+   profile.
+5. **Put the account's public key in the Worker config (Ask).**
+   - Your human copies the account's public key from the Telnyx portal. It has usually been under
+     Account settings, then Keys and credentials, then Public key, but go by the names, as in step 2.
+     The thing to find is the **public key**, a base64 string of 44 characters ending in `=`. It
+     isn't secret, but it belongs to this account. If the portal offers a webhook API version for
+     the messaging profile, keep it on 2: the Ed25519 signature is a version 2 feature.
+   - Add it to `vars` in `wrangler.jsonc`, which is gitignored:
+     `"TELNYX_PUBLIC_KEY": "<telnyx-public-key-base64>"`. Then **Ask**, and run `npm run deploy`.
+     This is a config change, not a code change.
+   - **Required, with it (Ask):** a rate-limiting rule that covers `POST /api/sms/telnyx`, per IP,
+     action **Block**, in the zone's WAF. Check your zone's plan in the dashboard first, because what
+     a rule can do depends on it.
+     - **On the Free plan** (one rate-limiting rule, and a 10-second period), don't add a second
+       rule. Edit the `POST /api/pair/start` rule from [Access](#access) step 7 so its expression matches
+       both routes: URI Path equals `/api/pair/start` **or** URI Path equals `/api/sms/telnyx`, and
+       method equals `POST`. Keep its threshold and period as they are (5 requests per 10 seconds).
+       This is one household's texts, so that is ample, but it is a guess about Telnyx's traffic, not
+       something measured.
+     - **On Pro and up**, a separate rule for `/api/sms/telnyx` is fine. Pick a threshold and period
+       the plan offers.
+     - Cover only those routes, and keep them outside the Access paths.
+6. **Enter the number and the senders.** On the phone page → **Settings → Text a note**, your human
+   enters the Telnyx number and, under **Who can text a note**, each sender's phone number and a
+   display name of up to 20 characters (up to 10 senders; no two the same name). The page says,
+   "Only these numbers can put a note on the fridge. Texts from any other number are ignored."
+   - Numbers are stored in D1, through the phone page only.
+7. **Test it.** Have each sender text the number. The note should show on the fridge board within
+   about 5 seconds. Then text the number from a phone that is **not** on the list: nothing should
+   show, and that sender gets no reply. If a note doesn't show, check in this order: the number and
+   the sender are entered with their country code; the profile's webhook URL is exact; on Trial,
+   the sender is the account's one verified phone; the Worker was redeployed after step 5.
+
+The fridge checks for new notes every 3 seconds while the screen is on and not dark at night, so a
+texted note shows quickly. Each check reads two D1 rows: the device cookie lookup in `deviceAuth`
+and the notes revision row. That is up to about 28,800 checks and 57,600 rows read a day, well
+inside the 5 million rows a day that D1's Free plan allowed when this was written. (About once a
+minute the device's last-seen time is also written.)
+
+To turn texting off, remove `TELNYX_PUBLIC_KEY` and deploy again: the route answers 404. To cut off
+one person, remove them from **Who can text a note**.

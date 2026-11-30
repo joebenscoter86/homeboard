@@ -336,6 +336,14 @@ describe('Home notes', () => {
     expect(document.querySelector('.byline')).toBeNull();
   });
 
+  it('sticks a note that arrives while the page runs, but not the ones already there', () => {
+    const view = renderHome(stateWith({ notes: [note()] }));
+    expect(document.querySelector('.sticky-arrived')).toBeNull();
+    view.setState(stateWith({ notes: [note({ id: 'n2', text: 'New one' }), note()] }));
+    expect(screen.getByText('New one').closest('.sticky')!.classList.contains('sticky-arrived')).toBe(true);
+    expect(screen.getByText('Dinner is in the oven').closest('.sticky')!.classList.contains('sticky-arrived')).toBe(false);
+  });
+
   it('shows the two newest notes and counts the rest', () => {
     const notes = [1, 2, 3, 4].map((n) => note({ id: `n${n}`, text: `Note ${n}` }));
     renderHome(stateWith({ notes }));
@@ -423,12 +431,14 @@ describe('Home sizes', () => {
   });
 
   it('keeps every touch target at 56px or more', () => {
-    for (const selector of ['.chip', '.note-dismiss', '.btn']) {
+    for (const selector of ['.chip', '.btn']) {
       const block = rule(selector);
       const size = Math.max(px(block, 'height'), px(block, 'min-height'));
       expect(size, selector).toBeGreaterThanOrEqual(56);
     }
-    const dismiss = rule('.note-dismiss');
-    expect(Math.max(px(dismiss, 'width'), px(dismiss, 'min-width'))).toBeGreaterThanOrEqual(56);
+    // A sticky's dismiss button is a 48px target (spec section 2).
+    const dismiss = rule('.sticky-dismiss');
+    expect(Math.max(px(dismiss, 'width'), px(dismiss, 'min-width'))).toBeGreaterThanOrEqual(48);
+    expect(Math.max(px(dismiss, 'height'), px(dismiss, 'min-height'))).toBeGreaterThanOrEqual(48);
   });
 });

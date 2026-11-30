@@ -22,6 +22,7 @@ import { appHealthRoutes, displayHealthRoutes } from './routes/health';
 import { appNotesRoutes, displayNotesRoutes } from './routes/notes';
 import { pairRoutes } from './routes/pair';
 import { appPhotosRoutes, displayPhotosRoutes } from './routes/photos';
+import { smsRoutes } from './routes/sms';
 import { makeAlert } from './shell/alert';
 import { syncAll, type SyncDeps } from './sync/sync';
 import { getWeather } from './weather/openMeteo';
@@ -103,6 +104,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.get('/api/health', (c) => c.json({ ok: true, version: c.env.APP_VERSION }));
   // The frame reaches pairing before it has a cookie.
   app.route('/api/pair', pairRoutes);
+  // Notes by text: Telnyx cannot log in, so the webhook checks Telnyx's signature itself (routes/sms.ts).
+  app.route('/api/sms', smsRoutes);
   // The frame's own routes: everything under /api/display needs its device cookie. Register routes after this line.
   app.use('/api/display/*', deviceAuth());
   // The frame's cookie is SameSite=Lax, which stops a cross-site POST in a browser, but a write is

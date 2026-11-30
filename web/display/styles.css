@@ -119,9 +119,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stamp.stale { color: var(--warn); font-weight: 600; }
 .stamp.stale .stamp-dot { background: var(--warn); }
 
-/* Filming mode's "●" (PRD F12): small and red, in the top bar, beside the photo-mode time and the night hour. */
+/* Filming mode's "●" (PRD F12): small and red, in the top bar, beside the board's time and the night hour. */
 .filming-dot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--filming); }
-.photo-time .filming-dot, .night-time .filming-dot { margin-left: 14px; vertical-align: middle; }
+.agenda-time .filming-dot, .night-time .filming-dot { margin-left: 14px; vertical-align: middle; }
 /* At night the screen is dim and so is everything on it. */
 .night-time .filming-dot { opacity: 0.6; }
 
@@ -144,16 +144,49 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .card { flex: none; padding: 14px 18px; border-radius: var(--radius); background: var(--panel); }
 .card h4 { margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
-.note { display: flow-root; border-left: 5px solid var(--warm); }
-.note p { font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
-.byline { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); }
-/* The button floats at the top right, so the text wraps beside it and then runs full width below. */
-.note-dismiss {
-  float: right; width: 56px; height: 56px; margin: -10px -12px 4px 8px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 28px; color: var(--muted);
+/* Fridge notes are sticky notes: flat pastel paper (no shadow), a slight tilt from the note id (set
+   inline), handwriting. Caveat, SIL Open Font License 1.1 (the @fontsource/caveat package), bundled
+   by Vite from node_modules, so nothing loads from another origin. */
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../node_modules/@fontsource/caveat/files/caveat-latin-600-normal.woff2") format("woff2");
 }
-.note-dismiss:active { background: var(--panel-2); }
+.sticky {
+  position: relative; flex: none; overflow: hidden;
+  padding: 12px 16px 10px; border-radius: 3px; color: #2b2620;
+}
+.sticky-home { width: 100%; min-height: 96px; }
+/* The board paper is a fixed square. The text takes the room the byline leaves and clips there, so
+   an over-long note loses its last line of text, never its byline. */
+.sticky-board { display: flex; flex-direction: column; width: 190px; height: 190px; padding: 10px 12px 8px; }
+.sticky-board .sticky-text { flex: 1; min-height: 0; overflow: hidden; }
+.sticky-board .byline { flex: none; }
+.paper-0 { background: #fff2a8; }
+.paper-1 { background: #ffd1dc; }
+.paper-2 { background: #c9ecc9; }
+.paper-3 { background: #c6e2f7; }
+.sticky-text { font-family: "Caveat", "Segoe Print", cursive; font-weight: 600; line-height: 1; overflow-wrap: anywhere; }
+.sticky-l .sticky-text { font-size: 28px; }
+.sticky-m .sticky-text { font-size: 22px; }
+.sticky-s .sticky-text { font-size: 18px; }
+.sticky .byline { margin-top: 4px; font-size: 14px; color: #5a5147; }
+/* Once only, when a note arrives while the page is running. */
+.sticky-arrived { animation: stick 0.5s ease-out both; animation-iteration-count: 1; }
+@keyframes stick {
+  0% { transform: translateY(-40px) rotate(calc(var(--tilt) - 8deg)); opacity: 0; }
+  60% { transform: translateY(0) rotate(calc(var(--tilt) + 3deg)); opacity: 1; }
+  100% { transform: translateY(0) rotate(var(--tilt)); opacity: 1; }
+}
+/* The button floats at the top right, so the text wraps beside it and then runs full width below. */
+.sticky-dismiss {
+  float: right; width: 48px; height: 48px; margin: -8px -10px 2px 6px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 24px; color: #5a5147;
+}
+.sticky-dismiss:active { background: rgba(0, 0, 0, 0.1); }
 .more-notes { flex: none; padding-left: 6px; font-size: 16px; color: var(--faint); }
 
 /* The days */
@@ -336,38 +369,79 @@ button.month-cell:active { background: var(--panel-2); }
 .screen.night-dark, .screen.night-wake { background: #000; }
 .shifter { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; }
 
-/* Photo mode (docs/mockups/photo.png) */
-.photo-mode { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; background: #000; }
-/* A few pixels past the screen on each side, so the shift never shows an edge of it. */
-.slides { position: absolute; top: -4px; left: -4px; width: 1288px; height: 808px; z-index: 0; background: #000; }
-/* Both images are black behind the photo, so a portrait one hides the one it fades in over. The one
+/* The board, the idle screen (the `photos` mode): the photos and the notes on the left, the day on
+   paper at the right. The two widths are here to tune on the frame; Board.tsx's AREA_ASPECT follows
+   the photo width. Both parts reach 4 px past the screen's edges, so the pixel shift never shows one. */
+.board {
+  --board-photo-w: 860px;
+  --board-agenda-w: 420px;
+  --board-mat: #0d0f11;
+  --board-cork: #c4a27a;
+  --board-paper: #f6f1e7;
+  --board-ink: #2b2620;
+  --board-ink-muted: #756b5f;
+  position: absolute; top: 0; left: 0; width: 1280px; height: 800px; background: var(--board-mat);
+}
+.board-photos {
+  position: absolute; top: -4px; left: -4px; width: calc(var(--board-photo-w) + 4px); height: 808px;
+  overflow: hidden; background: var(--board-mat);
+}
+/* No photos: a plain cork board for the notes, flat. */
+.board-empty { background: var(--board-cork); }
+.slides { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
+/* Both images are the mat behind the photo, so one shown whole hides the one it fades in over. The one
    going out stays solid until the one coming in is, then drops out at once, so the picture never dips. */
 .slide {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;
-  background: #000; opacity: 0;
+  background: var(--board-mat); opacity: 0;
   transition: opacity 0s linear 1.6s;
 }
 .slide.shown { z-index: 2; opacity: 1; transition: opacity 1.5s ease; }
 .slide.cover { object-fit: cover; }
 .slide.contain { object-fit: contain; }
 
-.photo-credit {
-  position: absolute; top: 26px; right: 36px; z-index: 1;
+.board-caption {
+  position: absolute; left: 32px; bottom: 32px; z-index: 1; max-width: 640px;
   padding: 7px 13px; border-radius: 14px;
-  background: rgba(0, 0, 0, 0.25); color: rgba(255, 255, 255, 0.75); font-size: 14px;
+  background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.85); font-size: 16px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.photo-strip {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 104px; z-index: 1;
-  display: flex; align-items: flex-end; gap: 32px; padding: 0 36px 24px;
-  background: linear-gradient(180deg, rgba(10, 12, 14, 0), rgba(10, 12, 14, 0.82) 45%);
+/* Up to three stickies in a row along the top, then the count. */
+.board-notes {
+  position: absolute; top: 32px; left: 32px; right: 28px; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px;
 }
-.photo-time { font-family: var(--serif); font-size: 52px; font-weight: 300; line-height: 1; letter-spacing: -1px; }
-.photo-weather { padding-bottom: 6px; font-size: 19px; color: #d9d4cc; }
-.photo-next { margin-left: auto; display: flex; gap: 26px; padding-bottom: 6px; }
-.photo-next div { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 18px; }
-.photo-next i { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-.photo-next em { flex: none; font-style: normal; color: #bfb8ae; }
-.photo-next b { max-width: 320px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-more {
+  flex: none; align-self: center;
+  padding: 8px 16px; border-radius: 18px;
+  background: rgba(0, 0, 0, 0.45); color: #ffffff; font-size: 20px; font-weight: 600;
+}
+
+/* The day, readable from across the kitchen: the clock about 2.5x the old photo strip's, events at 24 px.
+   AgendaColumn.tsx's AGENDA_LINES is what fits under these sizes. */
+.agenda {
+  position: absolute; top: -4px; bottom: -4px; left: var(--board-photo-w); width: calc(var(--board-agenda-w) + 4px);
+  padding: 38px 40px 32px 34px;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--board-paper); color: var(--board-ink);
+}
+.agenda-time { font-family: var(--serif); font-size: 132px; font-weight: 300; line-height: 0.9; letter-spacing: -4px; }
+.agenda-time small { margin-left: 6px; font-size: 36px; letter-spacing: 0; color: var(--board-ink-muted); }
+.agenda-date { margin-top: 14px; font-size: 24px; font-weight: 600; }
+.agenda-weather { margin-top: 4px; font-size: 22px; color: var(--board-ink-muted); }
+.agenda-day { margin-top: 26px; min-width: 0; }
+.agenda-day h3 {
+  margin-bottom: 8px; font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--board-ink-muted);
+}
+.agenda-day ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.agenda-day li { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 24px; line-height: 1.25; }
+.agenda-day li i { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #b9b0a3; }
+.agenda-day li em { flex: none; min-width: 108px; font-style: normal; font-weight: 500; color: var(--board-ink-muted); }
+.agenda-day li b { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda-day li.pending { opacity: 0.6; }
+.agenda-none { font-size: 22px; color: var(--board-ink-muted); }
+.agenda-more { margin-top: 14px; font-size: 20px; font-weight: 600; color: var(--board-ink-muted); }
 
 /* Night, when someone walks up: the time and tomorrow's first event, low in contrast as well as in brightness. */
 .night-clock {

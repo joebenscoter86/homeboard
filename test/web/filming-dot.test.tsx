@@ -8,8 +8,8 @@ import type { DisplayState } from '@shared/types';
 import { TopBar } from '../../web/display/components/TopBar';
 import { DisplayContext } from '../../web/display/context';
 import css from '../../web/display/styles.css?raw';
+import { Board } from '../../web/display/views/Board';
 import { NightClock } from '../../web/display/views/NightClock';
-import { PhotoMode } from '../../web/display/views/PhotoMode';
 import { makeState } from './display-fixtures';
 
 // Thursday 2026-10-22, 07:05 in Los Angeles (PDT, UTC-7).
@@ -36,10 +36,10 @@ afterEach(() => {
 describe('the Filming dot', () => {
   it.each([
     ['the top bar of Home, Week and Month', '.top-end', () => <TopBar selected={null} onSelect={() => {}} nowMs={NOW} />],
-    ['the photo-mode strip', '.photo-strip', () => <PhotoMode />],
+    ["the board's clock", '.agenda-time', () => <Board />],
     ['the night clock', '.night-clock', () => <NightClock />],
   ])('shows in %s while Filming mode is on, and only then', (_where, container, view) => {
-    vi.useFakeTimers(); // photo mode starts its slideshow timer
+    vi.useFakeTimers(); // the board starts its slideshow timer
 
     renderIn(withFilming(true), view());
     expect(dots()).toHaveLength(1);

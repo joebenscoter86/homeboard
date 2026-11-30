@@ -1,6 +1,7 @@
 // Settings live in the `settings` table, one JSON value per top-level key. DEFAULT_SETTINGS says
 // which keys exist and what shape each has; CHECKS (below) holds the matching validation. The
 // compiler requires one check per key, so adding a setting means adding it in both places.
+import { isE164 } from '../shared/phone';
 
 export const DEFAULT_SETTINGS = {
   timezone: 'America/Los_Angeles',
@@ -9,6 +10,8 @@ export const DEFAULT_SETTINGS = {
   filmingNames: [] as string[],          // person names allowed on screen in filming mode
   photoSenders: [] as string[],          // email allowlist (lowercased)
   photoAddress: null as string | null,   // the secret address photos are emailed to; null = email-in is off
+  smsNumber: null as string | null,      // the number notes are texted to (E.164); null = texting is off
+  smsSenders: [] as { phone: string; name: string }[], // who may text a note: E.164 phone and a short name
   pairingArmedUntil: null as string | null, // a frame may start pairing until then (POST /api/app/devices/arm)
   idle: { homeAfterMs: 120_000, photoAfterMs: 300_000 },
   brightness: { dayFrom: '06:00', eveningFrom: '21:00', darkFrom: '22:30', day: 255, evening: 80, nightWake: 40, nightWakeMs: 60_000 },
@@ -78,6 +81,37 @@ const strings: Check = (v, path) => {
   if (!Array.isArray(v) || v.some((item) => typeof item !== 'string')) reject(`${path} must be an array of strings`);
 };
 
+const phone: Check = (v, path) => {
+  if (typeof v !== 'string' || !isE164(v)) reject(`${path} must be a phone number in E.164 form, such as +15550100001`);
+};
+
+const MAX_SMS_SENDERS = 10;
+const MAX_SENDER_NAME = 20;
+
+const smsName: Check = (v, path) => {
+  if (typeof v !== 'string' || v.trim() === '' || [...v].length > MAX_SENDER_NAME) {
+    reject(`${path} must be 1 to ${MAX_SENDER_NAME} characters`);
+  }
+};
+
+const smsSender = shape<Settings['smsSenders'][number]>({ phone, name: smsName });
+
+const smsSenders: Check = (v, path) => {
+  if (!Array.isArray(v)) reject(`${path} must be an array`);
+  if (v.length > MAX_SMS_SENDERS) reject(`${path} can hold at most ${MAX_SMS_SENDERS} senders`);
+  const phones = new Set<string>();
+  const names = new Set<string>();
+  v.forEach((sender, i) => {
+    smsSender(sender, `${path}[${i}]`);
+    const { phone: number, name } = sender as { phone: string; name: string };
+    if (phones.has(number)) reject(`${path}[${i}].phone is listed twice`);
+    phones.add(number);
+    const key = name.trim().toLowerCase();
+    if (names.has(key)) reject(`${path}[${i}].name is used twice`);
+    names.add(key);
+  });
+};
+
 const nullable =
   (check: Check): Check =>
   (v, path) => {
@@ -105,6 +139,8 @@ const CHECKS: { [K in keyof Settings]: Check } = {
   filmingNames: strings,
   photoSenders: strings,
   photoAddress: nullable(mailbox),
+  smsNumber: nullable(phone),
+  smsSenders,
   pairingArmedUntil: nullable(iso),
   idle: shape<Settings['idle']>({ homeAfterMs: num, photoAfterMs: num }),
   brightness: shape<Settings['brightness']>({

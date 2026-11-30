@@ -5,7 +5,7 @@ import { createCalendar, createNote, createPerson } from '../src/db/repos';
 import { storeHeartbeat } from '../src/health/heartbeat';
 import { MAX_ADDS_PER_HOUR } from '../src/routes/displayEvents';
 import { createApp } from '../src/worker';
-import { accessEnv, PAGE_ORIGIN } from './helpers/access';
+import { accessEnv, makeAccess, PAGE_ORIGIN } from './helpers/access';
 import { makeD1 } from './helpers/d1';
 import { addDevice, type TestDevice } from './helpers/device';
 
@@ -291,5 +291,33 @@ describe('migration 0007', () => {
     const res = await add('k-old', dev);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ eventId: 'ev1' });
+  });
+});
+
+describe('GET /api/display/notes-rev', () => {
+  it('answers the notes revision, and moves when the phone page posts a note', async () => {
+    const read = async () => {
+      const res = await app.request('/api/display/notes-rev', { headers: { cookie: frame.cookie } }, env());
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      return res.json();
+    };
+    expect(await read()).toEqual({ rev: 0 });
+
+    const access = await makeAccess();
+    const phone = createApp({ accessKey: access.getKey });
+    const post = await phone.request(
+      '/api/app/notes',
+      { method: 'POST', headers: { 'content-type': 'application/json', ...(await access.headers()) }, body: JSON.stringify({ text: 'Milk' }) },
+      env(),
+    );
+    expect(post.status).toBe(201);
+
+    expect(await read()).toEqual({ rev: 1 });
+  });
+
+  it('needs a paired frame', async () => {
+    const res = await app.request('/api/display/notes-rev', {}, env());
+    expect(res.status).toBe(401);
   });
 });

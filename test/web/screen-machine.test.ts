@@ -13,13 +13,12 @@ const WAKE = Date.parse('2026-10-23T13:00:00Z'); // 06:00 the next morning
 interface Setup {
   start: number;
   live?: boolean;
-  photos?: number;
   bridge?: boolean;
   config?: DisplayConfig;
 }
 
-function setup({ start, live = true, photos = 3, bridge = true, config = makeState().config }: Setup) {
-  const t = { now: start, live, photos };
+function setup({ start, live = true, bridge = true, config = makeState().config }: Setup) {
+  const t = { now: start, live };
   const clock = { now: () => t.now, update() {}, isLive: () => t.live };
   const host = {
     setBrightness: vi.fn((_level: number) => true),
@@ -27,7 +26,7 @@ function setup({ start, live = true, photos = 3, bridge = true, config = makeSta
     getHealth: () => 'null',
     version: () => 'test',
   } satisfies HomeboardBridge;
-  const deps: MachineDeps = { clock, config: () => config, photoCount: () => t.photos, kiosk: () => (bridge ? host : null) };
+  const deps: MachineDeps = { clock, config: () => config, kiosk: () => (bridge ? host : null) };
   const machine = createScreenMachine(deps);
   return {
     machine, host, t,
@@ -97,11 +96,6 @@ describe('screen machine: modes', () => {
     expect(after(MIN).mode).toBe('photos');
   });
 
-  it('never goes to photos when there are none', () => {
-    const { after } = setup({ start: MORNING, photos: 0 });
-    expect(after(60 * MIN).mode).toBe('interactive');
-  });
-
   it('goes back to Home 2 min after the last touch, from any view', () => {
     const { machine, after } = setup({ start: MORNING });
     machine.touch();
@@ -136,16 +130,14 @@ describe('screen machine: modes', () => {
     expect(machine.snapshot().mode).toBe('interactive');
   });
 
-  it('Photos button: photos at once, if there are any', () => {
+  it('Photos button: the board at once, from any view', () => {
+    // There is no "if there are photos": the machine is not told how many there are, and the board
+    // shows the notes and the day without them.
     const { machine } = setup({ start: MORNING });
     machine.touch();
     machine.setView('week');
     machine.showPhotos();
     expect(machine.snapshot()).toMatchObject({ mode: 'photos', view: 'home' });
-
-    const none = setup({ start: MORNING, photos: 0 });
-    none.machine.showPhotos();
-    expect(none.machine.snapshot().mode).toBe('interactive');
   });
 
   describe('the Photos button', () => {
@@ -178,16 +170,6 @@ describe('screen machine: modes', () => {
       machine.presence();
       expect(machine.snapshot().mode).toBe('interactive');
     });
-
-    it('is let go when the photos are gone', () => {
-      const { machine, t } = setup({ start: MORNING });
-      machine.showPhotos();
-      t.photos = 0;
-      expect(machine.evaluate().mode).toBe('interactive');
-      t.photos = 3; // they come back; the button was pressed for the photos that went
-      machine.presence();
-      expect(machine.snapshot().mode).toBe('interactive');
-    });
   });
 
   it('night-wake after presence or touch at night, for 60 s, then dark again', () => {
@@ -199,6 +181,72 @@ describe('screen machine: modes', () => {
 
     expect(machine.touch()).toBe(true); // a wake, so nothing under the finger is pressed
     expect(machine.snapshot().mode).toBe('night-wake');
+  });
+
+  describe('a tap on the night clock', () => {
+    it('opens Home: the first touch only wakes the clock, the second opens Home', () => {
+      const { machine, after } = setup({ start: NIGHT });
+      expect(machine.touch()).toBe(true); // the dim clock, and nothing under the finger is pressed
+      expect(machine.snapshot().mode).toBe('night-wake');
+      after(5 * SEC);
+      expect(machine.touch()).toBe(true); // Home now, and the tap does not press a button on it
+      expect(machine.snapshot()).toMatchObject({ mode: 'interactive', view: 'home' });
+    });
+
+    it('opens Home from a clock woken by someone walking up too', () => {
+      const { machine } = setup({ start: NIGHT });
+      machine.presence();
+      machine.touch();
+      expect(machine.snapshot().mode).toBe('interactive');
+    });
+
+    it('stays open while it is used, and goes dark 2 min after the last touch', () => {
+      const { machine, host, after } = setup({ start: NIGHT });
+      machine.touch();
+      machine.touch();
+      machine.setView('week');
+      expect(after(90 * SEC)).toMatchObject({ mode: 'interactive', view: 'week' });
+      machine.touch();
+      expect(after(2 * MIN - SEC).mode).toBe('interactive');
+      expect(after(SEC).mode).toBe('night-dark');
+      expect(host.goDark).toHaveBeenCalledTimes(1); // the touches came first, so this is its only dark
+    });
+
+    it('needs the clock again after it has gone dark: one touch only wakes the clock', () => {
+      const { machine, after } = setup({ start: NIGHT });
+      machine.touch();
+      machine.touch();
+      after(2 * MIN);
+      expect(machine.snapshot().mode).toBe('night-dark');
+      machine.touch();
+      expect(machine.snapshot().mode).toBe('night-wake');
+    });
+
+    it('lights Home at the evening level, not the dim night level', () => {
+      const { machine, host } = setup({ start: NIGHT });
+      machine.touch();
+      expect(host.setBrightness).toHaveBeenLastCalledWith(40);
+      machine.touch();
+      expect(host.setBrightness).toHaveBeenLastCalledWith(80);
+    });
+
+    it('lets the Photos button show the board, until 2 min after the last touch', () => {
+      const { machine, after } = setup({ start: NIGHT });
+      machine.touch();
+      machine.touch();
+      machine.showPhotos();
+      expect(machine.snapshot().mode).toBe('photos');
+      expect(after(2 * MIN - SEC).mode).toBe('photos');
+      expect(after(SEC).mode).toBe('night-dark');
+    });
+
+    it('is over in the morning: by day the usual rules hold', () => {
+      const { machine, t } = setup({ start: NIGHT });
+      machine.touch();
+      machine.touch();
+      t.now = WAKE + 10 * MIN;
+      expect(machine.evaluate().mode).toBe('photos');
+    });
   });
 
   it('is interactive by day again after the night, on Home', () => {
@@ -307,7 +355,7 @@ describe('screen machine: the kiosk', () => {
     expect(host.goDark).toHaveBeenCalledTimes(1);
 
     machine.presence();
-    machine.touch(); // more of the same
+    machine.presence(); // more of the same
     expect(host.setBrightness.mock.calls).toEqual([[40]]);
 
     after(61 * SEC);
