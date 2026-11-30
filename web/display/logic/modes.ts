@@ -18,12 +18,18 @@ export interface ModeInput {
   nightWakeMs: number;
   /** The view the screen is on, as it was left. */
   view: View;
+  /**
+   * At night: a tap on the night clock opened Home, and it has been touched within `homeAfterMs`
+   * since. The screen machine keeps this; here it only means Home stays up.
+   */
+  nightOpen?: boolean;
 }
 
 /**
  * The mode and the view for `s`.
  * - At night (the plan is dark) it is dark, except for `nightWakeMs` after a touch or someone being
- *   seen, when it is `night-wake`. Nothing else shows at night, and the view is Home again by day.
+ *   seen, when it is `night-wake`, or while `nightOpen` (a tap on the night clock opened Home), when
+ *   it is `interactive` on the view it is on. The view is Home again by day.
  * - By day it is `photos` (the board) once it has been `photoAfterMs` since the last touch and the
  *   last sighting; until then `interactive`. Photos or not: the board without them still shows the
  *   notes and the day.
@@ -34,6 +40,7 @@ export function nextMode(s: ModeInput): { mode: Mode; view: View } {
   const lastActiveMs = Math.max(s.lastTouchMs, s.lastPresenceMs);
 
   if (s.plan.kind === 'dark') {
+    if (s.nightOpen) return { mode: 'interactive', view: s.view };
     return { mode: s.nowMs - lastActiveMs < s.nightWakeMs ? 'night-wake' : 'night-dark', view: 'home' };
   }
   if (s.nowMs - lastActiveMs >= s.idle.photoAfterMs) return { mode: 'photos', view: 'home' };

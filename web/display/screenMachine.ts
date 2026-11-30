@@ -77,6 +77,10 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
   let wasLive = clock.isLive();
   let touchedSinceIdle = false;
   let photosPinned = false;
+  // At night, a tap on the night clock opens Home (PRD 11 kept the night to the clock, which left
+  // no way back to the board after 22:30). It stays open while it is touched, and closes
+  // `homeAfterMs` after the last touch, or in the morning.
+  let nightOpen = false;
   let epoch = 0;
   let view: View = 'home';
   let applied: Applied = null;
@@ -110,7 +114,11 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
     const tz = config.timezone;
     const plan = brightnessPlan(localMinutes(nowMs, tz), nowMs, config.brightness, tz);
     const dark = plan.kind === 'dark';
-    if (dark) photosPinned = false;
+    if (nightOpen && (!dark || nowMs - lastTouch >= config.idle.homeAfterMs)) {
+      nightOpen = false;
+      if (dark) photosPinned = false;
+    }
+    if (dark && !nightOpen) photosPinned = false;
     const next = nextMode({
       nowMs,
       // Pinned photos are as if nothing had ever stirred, so presence cannot end them.
@@ -120,7 +128,10 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
       idle: config.idle,
       nightWakeMs: config.brightness.nightWakeMs,
       view,
+      nightOpen,
     });
+    // The Photos button pressed on a Home opened at night: the board, until it closes.
+    if (nightOpen && photosPinned) next.mode = 'photos';
     view = next.view;
     if (touchedSinceIdle && nowMs - lastTouch >= config.idle.homeAfterMs) {
       epoch += 1;
@@ -199,7 +210,9 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
       }
       return;
     }
-    setLevel(host, plan.kind === 'level' ? plan.level : config.brightness.nightWake, nowMs);
+    // At night the clock is dim, and a Home opened from it is at the evening's level, enough to read.
+    const nightLevel = snapshot.mode === 'night-wake' ? config.brightness.nightWake : config.brightness.evening;
+    setLevel(host, plan.kind === 'level' ? plan.level : nightLevel, nowMs);
   }
 
   function evaluate(): Snapshot {
@@ -219,6 +232,8 @@ export function createScreenMachine(deps: MachineDeps): ScreenMachine {
     evaluate,
     touch() {
       const wakes = snap.mode !== 'interactive';
+      // A tap on the night clock opens Home; one on the dark screen only wakes the clock.
+      if (snap.mode === 'night-wake') nightOpen = true;
       lastTouch = clock.now();
       touchedSinceIdle = true;
       photosPinned = false;

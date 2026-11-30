@@ -101,6 +101,12 @@ describe('nextMode: night', () => {
     }
   });
 
+  it('is Home at night once a tap on the night clock opened it, on the view it is on', () => {
+    expect(night({ nightOpen: true, nowMs: T + 90 * SEC, lastTouchMs: T, view: 'week' })).toEqual({
+      mode: 'interactive', view: 'week',
+    });
+  });
+
   it('comes back from the night as interactive on the home view', () => {
     expect(at({ plan: DAY, view: 'month', nowMs: T + 60 * MIN, lastPresenceMs: T + 60 * MIN })).toEqual({
       mode: 'interactive', view: 'home',
