@@ -144,16 +144,45 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .card { flex: none; padding: 14px 18px; border-radius: var(--radius); background: var(--panel); }
 .card h4 { margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
-.note { display: flow-root; border-left: 5px solid var(--warm); }
-.note p { font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
-.byline { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); }
-/* The button floats at the top right, so the text wraps beside it and then runs full width below. */
-.note-dismiss {
-  float: right; width: 56px; height: 56px; margin: -10px -12px 4px 8px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 28px; color: var(--muted);
+/* Fridge notes are sticky notes: flat pastel paper (no shadow), a slight tilt from the note id (set
+   inline), handwriting. Caveat, SIL Open Font License 1.1 (the @fontsource/caveat package), bundled
+   by Vite from node_modules, so nothing loads from another origin. */
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../node_modules/@fontsource/caveat/files/caveat-latin-600-normal.woff2") format("woff2");
 }
-.note-dismiss:active { background: var(--panel-2); }
+.sticky {
+  position: relative; flex: none; overflow: hidden;
+  padding: 12px 16px 10px; border-radius: 3px; color: #2b2620;
+}
+.sticky-home { width: 100%; min-height: 96px; }
+.sticky-board { width: 190px; height: 190px; padding: 14px 14px 10px; }
+.paper-0 { background: #fff2a8; }
+.paper-1 { background: #ffd1dc; }
+.paper-2 { background: #c9ecc9; }
+.paper-3 { background: #c6e2f7; }
+.sticky-text { font-family: "Caveat", "Segoe Print", cursive; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
+.sticky-l .sticky-text { font-size: 34px; }
+.sticky-m .sticky-text { font-size: 27px; }
+.sticky-s .sticky-text { font-size: 21px; }
+.sticky .byline { margin-top: 6px; font-size: 14px; color: #5a5147; }
+/* Once only, when a note arrives while the page is running. */
+.sticky-arrived { animation: stick 0.5s ease-out both; animation-iteration-count: 1; }
+@keyframes stick {
+  0% { transform: translateY(-40px) rotate(calc(var(--tilt) - 8deg)); opacity: 0; }
+  60% { transform: translateY(0) rotate(calc(var(--tilt) + 3deg)); opacity: 1; }
+  100% { transform: translateY(0) rotate(var(--tilt)); opacity: 1; }
+}
+/* The button floats at the top right, so the text wraps beside it and then runs full width below. */
+.sticky-dismiss {
+  float: right; width: 48px; height: 48px; margin: -8px -10px 2px 6px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 24px; color: #5a5147;
+}
+.sticky-dismiss:active { background: rgba(0, 0, 0, 0.1); }
 .more-notes { flex: none; padding-left: 6px; font-size: 16px; color: var(--faint); }
 
 /* The days */
