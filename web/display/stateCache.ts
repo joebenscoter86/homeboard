@@ -24,7 +24,9 @@ export function loadState(): DisplayState | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isDisplayState(parsed) ? parsed : null;
+    if (!isDisplayState(parsed)) return null;
+    // A cache from before notes could be done has no doneAt: read that as not done.
+    return { ...parsed, notes: parsed.notes.map((n) => ({ ...n, doneAt: n.doneAt ?? null, doneBy: n.doneBy ?? null })) };
   } catch {
     return null;
   }
