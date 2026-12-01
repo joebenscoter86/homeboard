@@ -703,7 +703,7 @@ describe('/api/app/notes', () => {
     const { note } = await json(created);
     expect(note).toEqual({
       id: expect.stringMatching(UUID), text: 'Dinner is in the oven', author: 'alex.b+fridge', createdAt: iso(T0),
-      expiresAt: iso(T0 + 24 * HOUR), dismissedAt: null,
+      expiresAt: iso(T0 + 24 * HOUR), dismissedAt: null, doneAt: null, doneBy: null,
     });
     const row = await db.prepare('SELECT author FROM notes WHERE id = ?').bind(note.id).first<{ author: string }>();
     expect(row!.author).toBe('alex.b+fridge');
@@ -759,11 +759,11 @@ describe('/api/app/notes', () => {
     const newer = await make('newer');
     expect((await asFrame('POST', `/api/display/notes/${dismissed.id}/dismiss`)).status).toBe(204);
 
-    expect((await json(await get('/api/app/notes'))).notes).toEqual([newer, older, short]);
+    expect((await json(await get('/api/app/notes'))).notes).toEqual([newer, older, short, { ...dismissed, doneAt: iso(T0 + 3 * MINUTE) }]); // a done note stays 24 h, last
 
     // `short` runs out at T0 + 61 min.
     vi.setSystemTime(T0 + 61 * MINUTE);
-    expect((await json(await get('/api/app/notes'))).notes).toEqual([newer, older]);
+    expect((await json(await get('/api/app/notes'))).notes).toEqual([newer, older, { ...dismissed, doneAt: iso(T0 + 3 * MINUTE) }]);
     vi.setSystemTime(T0 + 25 * HOUR);
     expect((await json(await get('/api/app/notes'))).notes).toEqual([]);
 
@@ -781,7 +781,7 @@ describe('/api/app/notes', () => {
   it('dismissing is idempotent and keeps the first time', async () => {
     const { db, post, asFrame } = await setup();
     const { note } = await json(await post('/api/app/notes', { text: 'Milk', expiresInH: 48 }));
-    const dismissedAt = async () => (await db.prepare('SELECT dismissed_at FROM notes WHERE id = ?').bind(note.id).first<{ dismissed_at: string | null }>())!.dismissed_at;
+    const dismissedAt = async () => (await db.prepare('SELECT done_at FROM notes WHERE id = ?').bind(note.id).first<{ done_at: string | null }>())!.done_at;
     expect(await dismissedAt()).toBeNull();
 
     vi.setSystemTime(T0 + 5 * MINUTE);
@@ -808,7 +808,7 @@ describe('/api/app/notes', () => {
     expect((await send('POST', `/api/display/notes/${note.id}/dismiss`)).status).toBe(401);
   });
 
-  it('dismissed notes leave the display state', async () => {
+  it('dismissed notes stay in the display state as done', async () => {
     const { post, asFrame, state } = await setup();
     const { note } = await json(await post('/api/app/notes', { text: 'Dinner is in the oven' }, 'alex@example.com'));
     await post('/api/app/notes', { text: 'Stays up' });
@@ -818,7 +818,8 @@ describe('/api/app/notes', () => {
 
     expect((await asFrame('POST', `/api/display/notes/${note.id}/dismiss`)).status).toBe(204);
 
-    expect((await state()).notes.map((n) => n.text)).toEqual(['Stays up']);
+    // The fridge's dismiss now marks the note done: it stays up, struck through, for 24 hours.
+    expect((await state()).notes.map((n) => n.text).sort()).toEqual(['Dinner is in the oven', 'Stays up']);
   });
 
   it('expired notes leave the display state', async () => {

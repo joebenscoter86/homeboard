@@ -137,6 +137,23 @@ describe('pruneHistory', () => {
     );
   });
 
+  it('deletes notes done more than 7 days ago, and keeps one done 6 days ago', async () => {
+    const db = makeD1();
+    const cutoff = NOW - 7 * DAY;
+    const done = (id: string, doneAt: string) =>
+      db
+        .prepare('INSERT INTO notes (id, text, author, created_at, done_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, id, 'alex', iso(NOW - 30 * DAY), doneAt)
+        .run();
+    await done('done long ago', iso(cutoff - 1));
+    await done('done at the cutoff', iso(cutoff));
+    await done('done 6 days ago', iso(NOW - 6 * DAY));
+
+    await pruneHistory(db, NOW);
+
+    expect((await column(db, 'SELECT id FROM notes')).sort()).toEqual(['done 6 days ago', 'done at the cutoff']);
+  });
+
   it('deletes email log rows, fridge-add keys and resolved alerts after 35 days, and never an open alert', async () => {
     const db = makeD1();
     const old = iso(NOW - 35 * DAY - 1);

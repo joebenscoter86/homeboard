@@ -115,6 +115,8 @@ export interface NoteRow {
   createdAt: string;
   expiresAt: string | null;
   dismissedAt: string | null;
+  doneAt: string | null;
+  doneBy: string | null;
 }
 
 export interface FridgeAddRow {

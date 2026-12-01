@@ -37,6 +37,7 @@ async function stateOf(db: D1Database, filming = false) {
     notes: notes.map((n) => ({
       id: n.id as string, text: n.text as string, author: n.author as string, createdAt: n.created_at as string,
       expiresAt: n.expires_at as string | null, dismissedAt: n.dismissed_at as string | null,
+      doneAt: n.done_at as string | null, doneBy: n.done_by as string | null,
     })),
     photos: [],
     version: 'test',

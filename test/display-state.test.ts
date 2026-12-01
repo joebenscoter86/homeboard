@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCalendar, createNote, createPerson, dismissNote } from '../src/db/repos';
+import { createCalendar, createNote, createPerson } from '../src/db/repos';
 import type { CalendarRow, EventRow, NoteRow, PhotoRow } from '../src/db/rows';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../src/db/settings';
 import { buildDisplayState, FILMING_MS } from '../src/display/state';
@@ -47,7 +47,7 @@ const allDay = (eventId: string, start: string, end: string, over: Partial<Event
   event(eventId, start, end, { allDay: 1, ...over });
 
 const note = (id: string, over: Partial<NoteRow> = {}): NoteRow => ({
-  id, text: `note ${id}`, author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: null, dismissedAt: null, ...over,
+  id, text: `note ${id}`, author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: null, dismissedAt: null, doneAt: null, doneBy: null, ...over,
 });
 
 const photo = (id: string, source: PhotoRow['source'], over: object = {}) => ({
@@ -712,7 +712,7 @@ describe('GET /api/display/state', () => {
       const { db, state } = await setup();
       await createNote(db, { id: 'open', text: 'Milk', author: 'Alex', createdAt: iso(T0 - 3 * HOUR) });
       await createNote(db, { id: 'done', text: 'Bins', author: 'Sam', createdAt: iso(T0 - 2 * HOUR) });
-      await dismissNote(db, 'done', iso(T0 - HOUR));
+      await db.prepare('UPDATE notes SET dismissed_at = ? WHERE id = ?').bind(iso(T0 - HOUR), 'done').run();
       await createNote(db, { id: 'old', text: 'Party', author: 'Sam', createdAt: iso(T0 - 5 * HOUR), expiresAt: iso(T0 - HOUR) });
       await createNote(db, { id: 'soon', text: 'Call Gran', author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: iso(T0 + HOUR) });
 

@@ -2,7 +2,7 @@
 // (behind deviceAuth) dismisses them. Which notes the fridge shows, Filming mode's cut included, is
 // buildDisplayState's job.
 import { Hono } from 'hono';
-import { createNote, deleteNote, dismissNote, getNote, listOpenNotes } from '../db/repos';
+import { createNote, deleteNote, listVisibleNotes, markNoteDone } from '../db/repos';
 import type { AppEnv } from '../env';
 import { NOT_AN_OBJECT, readObject, trimmedText } from './input';
 
@@ -20,7 +20,7 @@ export const appNotesRoutes = new Hono<AppEnv>();
 
 /** `{ notes }` still on the fridge (not dismissed, not expired), newest first. */
 appNotesRoutes.get('/', async (c) => {
-  return c.json({ notes: await listOpenNotes(c.env.DB, Date.now()) });
+  return c.json({ notes: await listVisibleNotes(c.env.DB, Date.now()) });
 });
 
 /**
@@ -58,11 +58,9 @@ appNotesRoutes.delete('/:id', async (c) => {
 
 export const displayNotesRoutes = new Hono<AppEnv>();
 
-/** The fridge's "dismiss": 204. Dismissing a note again keeps the first time. 404 for an unknown id. */
+/** The fridge's "dismiss" marks the note done: 204, and again keeps the first time. 404 if it is not showing. */
 displayNotesRoutes.post('/notes/:id/dismiss', async (c) => {
-  const id = c.req.param('id');
-  const note = await getNote(c.env.DB, id);
-  if (!note) return c.json({ error: 'unknown note' }, 404);
-  if (note.dismissedAt === null) await dismissNote(c.env.DB, id, new Date().toISOString());
+  const result = await markNoteDone(c.env.DB, c.req.param('id'), { nowMs: Date.now(), by: null });
+  if (result === 'not-visible') return c.json({ error: 'unknown note' }, 404);
   return c.body(null, 204);
 });

@@ -1,7 +1,7 @@
 // The public Telnyx webhook, `POST /api/sms/telnyx`: each step of its guard, in order, and what a
 // text that passes them all puts on the fridge. A fixed test keypair stands in for Telnyx's.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { dismissNote, getNotesRev, listNotes } from '../src/db/repos';
+import { getNotesRev, listNotes } from '../src/db/repos';
 import { setSetting } from '../src/db/settings';
 import type { Env } from '../src/env';
 import { createApp } from '../src/worker';
@@ -122,7 +122,7 @@ describe('POST /api/sms/telnyx', () => {
     await expectQuiet200(await send(body));
     expect(await notes()).toHaveLength(1);
 
-    await dismissNote(db, (await notes())[0]!.id, new Date().toISOString());
+    await db.prepare('UPDATE notes SET dismissed_at = ?').bind(new Date().toISOString()).run();
     await expectQuiet200(await send(body));
     expect(await notes()).toHaveLength(1);
   });

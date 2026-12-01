@@ -745,6 +745,8 @@ describe('migration 0006 (where a pairing came from)', () => {
       .run();
 
     await applyMigration(db, '0006_pairing_origin.sql');
+    // The display state reads the notes' done columns.
+    await applyMigration(db, '0010_note_done.sql');
 
     const env = accessEnv(db);
     const app = createApp({ accessKey: access.getKey });

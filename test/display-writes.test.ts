@@ -97,7 +97,7 @@ describe('the Origin check on writes to /api/display', () => {
     }
     expect(await count('heartbeats')).toBe(0);
     expect(await count('fridge_adds')).toBe(0);
-    expect(await count('notes', 'dismissed_at IS NOT NULL')).toBe(0);
+    expect(await count('notes', 'done_at IS NOT NULL')).toBe(0);
     expect(googleCalls).toBe(0);
   });
 
