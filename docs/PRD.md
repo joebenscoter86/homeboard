@@ -558,7 +558,7 @@ Add steel plates ($12) if the door isn't magnetic. **Realistic all-in: $60 frame
 - `events` (calendar_id, google_event_id, start, end, all_day, title, location, is_private, people[],
   updated_at)
 - `photos` (id, r2_key, source: email | upload | icloud, sender, taken_at, added_at, hidden)
-- `notes` (id, text, author, created_at, expires_at)
+- `notes` (id, text, author, created_at, expires_at, done_at, done_by)
 - `devices` (id, name, token_hash, last_seen, app_version, kiosk_version, soc_temp_c, free_mem_mb,
   uptime_s, revoked_at)
 - `bill_status` (event_instance_id, paid_at), used in Phase 2
@@ -581,7 +581,7 @@ Add steel plates ($12) if the door isn't magnetic. **Realistic all-in: $60 frame
 | F8 | **Night and presence** (kiosk bridge) | Day brightness from 06:00, evening dim from 21:00, **backlight 0 from 22:30** with Wi-Fi still connected. The PIR wakes it: dim for 60 s at night, out of photo mode by day. Fallback without PIR: touch to wake. At night a tap on the dim clock opens Home at the evening level, until 2 min after the last touch. **No glow at 2 a.m.** |
 | F9 | **Resilience** | Survives Wi-Fi loss (cached state with the stale stamp), power cuts (boots as Home and waits for the clock) and renderer crashes (the kiosk restarts itself). Nightly reload and watchdog. Heartbeat, temperature and sync alerts reach Joe (ntfy). **Passes the 7-day soak (§14).** |
 | F10 | **Phone page** (`/app`) | Upload photos, post a fridge note, edit people, colors and calendar mapping, see device health (last seen, temperature, uptime). Behind Cloudflare Access. |
-| F11 | **Fridge note** | A short note from a phone, sent by text message or the phone page, shows as a sticky note on the fridge board and Home until dismissed or expired. |
+| F11 | **Fridge note** | A short note from a phone, sent by text message or the phone page, shows as a sticky note on the fridge board and Home. Anyone can check it off on Home or the phone page; a done note stays up, checked off, for a day. The adults delete notes from the phone page. |
 | F12 | **Filming mode** (needed before hack night) | A switch on the phone page swaps the display to **camera-safe data**: a dedicated "Filming" Google calendar plus a sample photo set. It hides locations, photo senders and person names other than Joe's (and the other parent's, if they opt in). Data flows exactly as normal (sync, poll, add), so the shots are real, not mocked. A small "●" tells Joe it's on. Auto-off after 4 hours. |
 
 ---
