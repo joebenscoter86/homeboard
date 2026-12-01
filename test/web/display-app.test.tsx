@@ -331,6 +331,12 @@ describe('stateCache', () => {
     expect(loadState()).toBeNull();
   });
 
+  it('reads notes cached before notes could be done as not done', () => {
+    const old = { id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z' };
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...makeState(), notes: [old] }));
+    expect(loadState()?.notes).toEqual([{ ...old, doneAt: null, doneBy: null }]);
+  });
+
   it('copes with storage that throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });

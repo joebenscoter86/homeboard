@@ -22,8 +22,11 @@ export interface AgendaEvent {
   location: string | null; people: string[]; busy: boolean; pending: boolean;
 }
 
-/** `author` is empty (`''`) while Filming mode is on. */
-export interface Note { id: string; text: string; author: string; createdAt: string }
+/**
+ * `author` is empty (`''`) while Filming mode is on. `doneAt` is set once a note is marked done;
+ * `doneBy` is who did it (null while filming).
+ */
+export interface Note { id: string; text: string; author: string; createdAt: string; doneAt: string | null; doneBy: string | null }
 
 export interface PhotoRef { id: string; url: string; caption: string | null; width: number; height: number }
 

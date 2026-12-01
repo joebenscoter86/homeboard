@@ -58,7 +58,7 @@ and what was fixed or accepted, is in [docs/security-review.md](docs/security-re
 - D1 stores only the token's SHA-256. Revoking it on the phone page cuts the frame off at its next
   request.
 - **What the token reaches:** the `/api/display/*` routes. Those show the household's calendar,
-  notes and photos, add events to the Family calendar, dismiss the fridge note and post the frame's
+  notes and photos, add events to the Family calendar, mark a fridge note done and post the frame's
   heartbeat. Private events reach the frame as "Busy", with no title or location.
 
 **It lives on an IoT or guest network.**

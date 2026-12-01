@@ -250,6 +250,7 @@ summary:focus-visible {
 .note { border-left: 5px solid var(--accent); }
 .note-text { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .note .btn { margin-top: 10px; }
+.note.done .note-text { text-decoration: line-through; }
 
 .badge {
   padding: 2px 8px;

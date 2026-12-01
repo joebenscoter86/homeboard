@@ -5,10 +5,11 @@
 // tappable, and it stays simple: two stacked images and a fade of opacity, which is all the
 // animation the display allows itself (PRD 7.4) besides a note's one-time stick.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Note, PhotoRef } from '@shared/types';
+import type { PhotoRef } from '@shared/types';
 import { AgendaColumn } from '../components/AgendaColumn';
 import { StickyNote } from '../components/StickyNote';
 import { useDisplay } from '../context';
+import { forFridge } from '../logic/notes';
 import { advance, failed, loaded, start, sync } from '../logic/slideshow';
 import { useArrivals } from '../useArrivals';
 import { useServerNow } from '../useServerNow';
@@ -29,10 +30,6 @@ function fitOf(photo: PhotoRef): 'cover' | 'contain' {
   const ratio = photo.width / photo.height / AREA_ASPECT;
   return Math.max(ratio, 1 / ratio) <= COVER_WITHIN ? 'cover' : 'contain';
 }
-
-/** Newest first: the newest is the one most likely to have just been texted. */
-const newestFirst = (notes: Note[]): Note[] =>
-  [...notes].sort((x, y) => (Date.parse(y.createdAt) || 0) - (Date.parse(x.createdAt) || 0));
 
 export function Board() {
   const { state, clock } = useDisplay();
@@ -69,7 +66,7 @@ export function Board() {
   const current = (photo: PhotoRef | null): PhotoRef | null =>
     photo === null ? null : (photos.find((p) => p.id === photo.id) ?? null);
   const caption = current(show.slots[show.front])?.caption ?? null;
-  const shown = newestFirst(notes);
+  const shown = forFridge(notes);
 
   return (
     <main class="board">

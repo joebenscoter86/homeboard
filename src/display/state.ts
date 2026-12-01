@@ -2,6 +2,7 @@
 // pure function of those rows and the clock, with no I/O, so the rules that keep things off the
 // screen (hidden and busy calendars, Filming mode) live in one place and are tested without a
 // database. The route (routes/display.ts) loads the rows and adds the HTTP details.
+import { isNoteVisible } from '../notes/visibility';
 import type { CalendarRow, EventRow, NoteRow, PhotoRow } from '../db/rows';
 import type { Settings } from '../db/settings';
 import type { AgendaEvent, DisplayState, Note, Person, PhotoRef, Weather } from '../shared/types';
@@ -217,18 +218,17 @@ function shortHash(text: string): string {
 // ---- notes ----
 
 /**
- * Notes still wanted: not dismissed, and not past `expiresAt`, in the order given. While filming
+ * Notes still wanted (see `isNoteVisible`: new, or done within the last day), in the order given. While filming
  * (`filmingSince` is when it began), also only those created since, so an earlier note cannot
  * show on camera, and with no author: anyone may have posted it, not just the people cleared for
- * the camera. A `createdAt` that cannot be read counts as earlier.
+ * the camera, and with no `doneBy` for the same reason. A `createdAt` that cannot be read counts as earlier.
  */
 function visibleNotes(notes: NoteRow[], now: number, filmingSince: number | null): Note[] {
   return notes
-    .filter(
-      (n) =>
-        n.dismissedAt === null &&
-        !(n.expiresAt !== null && Date.parse(n.expiresAt) <= now) &&
-        (filmingSince === null || Date.parse(n.createdAt) >= filmingSince),
-    )
-    .map(({ id, text, author, createdAt }) => ({ id, text, author: filmingSince === null ? author : '', createdAt }));
+    .filter((n) => isNoteVisible(n, now) && (filmingSince === null || Date.parse(n.createdAt) >= filmingSince))
+    .map(({ id, text, author, createdAt, doneAt, doneBy }) => ({
+      id, text, createdAt, doneAt,
+      author: filmingSince === null ? author : '',
+      doneBy: filmingSince === null ? doneBy : null,
+    }));
 }

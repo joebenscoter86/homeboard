@@ -2,6 +2,7 @@
 // types from ./rows. Ids and timestamps come from the caller, so these functions stay deterministic
 // and the HTTP layer decides how ids are made. A column left out of an input takes the schema's
 // default (see migrations/0001_init.sql).
+import { DONE_VISIBLE_MS, VISIBLE_SQL, isNoteVisible, visibleBinds } from '../notes/visibility';
 import { fromDb, type CalendarRow, type NoteRow, type PersonRow } from './rows';
 
 const snake = (field: string): string => field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -167,24 +168,24 @@ export const familyCalendar = (db: D1Database): Promise<CalendarRow> => writable
 
 export type NoteInput = Pick<NoteRow, 'id' | 'text' | 'author' | 'createdAt'> & Partial<Pick<NoteRow, 'expiresAt'>>;
 
-/** Every note, dismissed and expired ones included, newest first. */
+/** Every note, dismissed, done and expired ones included, newest first. */
 export const listNotes = (db: D1Database): Promise<NoteRow[]> =>
   selectAll<NoteRow>(db, 'SELECT * FROM notes ORDER BY created_at DESC, id');
 
-/** The most open notes either page ever reads, so a flood of texts cannot make a poll heavy. */
-export const MAX_OPEN_NOTES = 100;
+/** The most notes either page ever reads, so a flood of texts cannot make a poll heavy. */
+export const MAX_VISIBLE_NOTES = 100;
 
 /**
- * Notes still wanted at `nowMs`: not dismissed and not past `expiresAt`, newest first, at most
- * `MAX_OPEN_NOTES` of them. The fridge's state and the phone page's list both read this.
+ * Notes showing at `nowMs` (see `isNoteVisible`): new ones, then done ones, each newest first, at
+ * most `MAX_VISIBLE_NOTES`. The fridge's state and the phone page's list both read this.
  */
-export async function listOpenNotes(db: D1Database, nowMs: number): Promise<NoteRow[]> {
+export async function listVisibleNotes(db: D1Database, nowMs: number): Promise<NoteRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT * FROM notes WHERE dismissed_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
-       ORDER BY created_at DESC, id LIMIT ${MAX_OPEN_NOTES}`,
+      `SELECT * FROM notes WHERE ${VISIBLE_SQL}
+       ORDER BY (done_at IS NOT NULL), created_at DESC, id LIMIT ${MAX_VISIBLE_NOTES}`,
     )
-    .bind(new Date(nowMs).toISOString())
+    .bind(...visibleBinds(nowMs))
     .all<Record<string, unknown>>();
   return results.map((raw) => fromDb<NoteRow>(raw));
 }
@@ -219,13 +220,53 @@ export async function createNote(db: D1Database, input: NoteInput): Promise<Note
   return (await getNote(db, input.id))!;
 }
 
-/** Marks the note dismissed at `at` (an ISO timestamp). False if there is no such note. */
-export async function dismissNote(db: D1Database, id: string, at: string): Promise<boolean> {
+/** What a done or undone call did: changed the note, found it already so, or found it not showing. */
+export type NoteToggle = 'changed' | 'unchanged' | 'not-visible';
+
+/** After a guarded update that changed nothing: is the note showing (so already in that state)? */
+async function toggleMissed(db: D1Database, id: string, nowMs: number): Promise<NoteToggle> {
+  const note = await getNote(db, id);
+  return note && isNoteVisible(note, nowMs) ? 'unchanged' : 'not-visible';
+}
+
+/**
+ * Marks a showing note done. The first call keeps its time; a later call only fills in `by` if the
+ * first had none (the fridge signs no one in). A note that is not showing is left alone.
+ */
+export async function markNoteDone(
+  db: D1Database,
+  id: string,
+  opts: { nowMs: number; by: string | null },
+): Promise<NoteToggle> {
   const [update] = await db.batch([
-    db.prepare('UPDATE notes SET dismissed_at = ? WHERE id = ?').bind(at, id),
+    db
+      .prepare(
+        `UPDATE notes SET done_at = COALESCE(done_at, ?), done_by = COALESCE(done_by, ?)
+         WHERE id = ? AND ${VISIBLE_SQL} AND (done_at IS NULL OR (done_by IS NULL AND ? IS NOT NULL))`,
+      )
+      .bind(new Date(opts.nowMs).toISOString(), opts.by, id, ...visibleBinds(opts.nowMs), opts.by),
     notesRevBumpIfChanged(db),
   ]);
-  return update.meta.changes > 0;
+  return update.meta.changes > 0 ? 'changed' : toggleMissed(db, id, opts.nowMs);
+}
+
+/**
+ * Takes a showing done note back to new. If its expiry has passed it gets 24 hours from now, so the
+ * note does not vanish the moment it is undone.
+ */
+export async function markNoteUndone(db: D1Database, id: string, nowMs: number): Promise<NoteToggle> {
+  const now = new Date(nowMs).toISOString();
+  const [update] = await db.batch([
+    db
+      .prepare(
+        `UPDATE notes SET done_at = NULL, done_by = NULL,
+           expires_at = CASE WHEN expires_at IS NOT NULL AND expires_at <= ? THEN ? ELSE expires_at END
+         WHERE id = ? AND ${VISIBLE_SQL} AND done_at IS NOT NULL`,
+      )
+      .bind(now, new Date(nowMs + DONE_VISIBLE_MS).toISOString(), id, ...visibleBinds(nowMs)),
+    notesRevBumpIfChanged(db),
+  ]);
+  return update.meta.changes > 0 ? 'changed' : toggleMissed(db, id, nowMs);
 }
 
 export async function deleteNote(db: D1Database, id: string): Promise<boolean> {

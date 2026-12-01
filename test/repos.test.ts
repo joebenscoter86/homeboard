@@ -8,7 +8,6 @@ import {
   deleteCalendar,
   deleteNote,
   deletePerson,
-  dismissNote,
   familyCalendar,
   getCalendar,
   getNote,
@@ -16,8 +15,10 @@ import {
   getPerson,
   listCalendars,
   listNotes,
-  listOpenNotes,
+  listVisibleNotes,
   listPeople,
+  markNoteDone,
+  markNoteUndone,
   updateCalendar,
   updatePerson,
   writableCalendar,
@@ -255,12 +256,8 @@ describe('notes', () => {
     const db = makeD1();
 
     const created = await createNote(db, note);
-    expect(created).toEqual({ ...note, expiresAt: null, dismissedAt: null });
+    expect(created).toEqual({ ...note, expiresAt: null, dismissedAt: null, doneAt: null, doneBy: null });
     expect(await getNote(db, 'n1')).toEqual(created);
-
-    expect(await dismissNote(db, 'n1', '2026-10-22T11:00:00.000Z')).toBe(true);
-    expect(await getNote(db, 'n1')).toMatchObject({ dismissedAt: '2026-10-22T11:00:00.000Z' });
-    expect(await dismissNote(db, 'missing', '2026-10-22T11:00:00.000Z')).toBe(false);
 
     expect(await deleteNote(db, 'n1')).toBe(true);
     expect(await getNote(db, 'n1')).toBeNull();
@@ -273,7 +270,7 @@ describe('notes', () => {
 
     await createNote(db, note);
     expect(await getNotesRev(db)).toBe(1);
-    await dismissNote(db, 'n1', '2026-10-22T11:00:00.000Z');
+    await markNoteDone(db, 'n1', { nowMs: Date.parse('2026-10-22T11:00:00.000Z'), by: null });
     expect(await getNotesRev(db)).toBe(2);
     await deleteNote(db, 'n1');
     expect(await getNotesRev(db)).toBe(3);
@@ -283,7 +280,7 @@ describe('notes', () => {
     const db = makeD1();
     await createNote(db, note);
 
-    expect(await dismissNote(db, 'missing', '2026-10-22T11:00:00.000Z')).toBe(false);
+    expect(await markNoteDone(db, 'missing', { nowMs: Date.now(), by: null })).toBe('not-visible');
     expect(await deleteNote(db, 'missing')).toBe(false);
     expect(await getNotesRev(db)).toBe(1);
   });
@@ -298,23 +295,110 @@ describe('notes', () => {
     expect(later.expiresAt).toBe('2026-10-23T12:00:00.000Z');
     expect((await listNotes(db)).map((n) => n.id)).toEqual(['n2', 'n1']);
   });
+});
 
-  it('lists open notes: skips dismissed and expired ones, newest first, at most 100', async () => {
+describe('note done and undone', () => {
+  const T0 = Date.parse('2026-10-22T12:00:00.000Z');
+  const HOUR = 3_600_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const make = (db: D1Database, id: string, over: { createdAt?: number; expiresAt?: number } = {}) =>
+    createNote(db, {
+      id, text: `note ${id}`, author: 'alex', createdAt: iso(over.createdAt ?? T0 - HOUR),
+      expiresAt: over.expiresAt === undefined ? null : iso(over.expiresAt),
+    });
+  const setDone = (db: D1Database, id: string, at: number) =>
+    db.prepare('UPDATE notes SET done_at = ? WHERE id = ?').bind(iso(at), id).run();
+  const setDismissed = (db: D1Database, id: string) =>
+    db.prepare('UPDATE notes SET dismissed_at = ? WHERE id = ?').bind(iso(T0 - 1), id).run();
+
+  it('marks a note done once, then only fills in who did it', async () => {
     const db = makeD1();
-    const now = Date.parse('2026-10-22T12:00:00.000Z');
-    const at = (i: number) => new Date(now - 1_000_000 + i * 1000).toISOString();
-    for (let i = 0; i < 101; i++) {
-      await createNote(db, { id: `n${String(i).padStart(3, '0')}`, text: `note ${i}`, author: 'Alex', createdAt: at(i) });
-    }
-    await createNote(db, { id: 'old', text: 'gone', author: 'Sam', createdAt: at(500), expiresAt: new Date(now - 1).toISOString() });
-    await createNote(db, { id: 'done', text: 'done', author: 'Sam', createdAt: at(501) });
-    await dismissNote(db, 'done', new Date(now).toISOString());
+    await make(db, 'n1');
+    const rev = await getNotesRev(db);
 
-    const open = await listOpenNotes(db, now);
-    expect(open).toHaveLength(100);
-    expect(open[0]!.id).toBe('n100');
-    expect(open[99]!.id).toBe('n001');
-    expect(open.map((n) => n.id)).not.toContain('old');
-    expect(open.map((n) => n.id)).not.toContain('done');
+    expect(await markNoteDone(db, 'n1', { nowMs: T0, by: null })).toBe('changed');
+    expect(await getNote(db, 'n1')).toMatchObject({ doneAt: iso(T0), doneBy: null });
+    expect(await getNotesRev(db)).toBe(rev + 1);
+
+    expect(await markNoteDone(db, 'n1', { nowMs: T0 + 60_000, by: 'alex' })).toBe('changed');
+    expect(await getNote(db, 'n1')).toMatchObject({ doneAt: iso(T0), doneBy: 'alex' });
+    expect(await getNotesRev(db)).toBe(rev + 2);
+
+    expect(await markNoteDone(db, 'n1', { nowMs: T0 + 120_000, by: 'sam' })).toBe('unchanged');
+    expect(await getNote(db, 'n1')).toMatchObject({ doneAt: iso(T0), doneBy: 'alex' });
+    expect(await getNotesRev(db)).toBe(rev + 2);
+  });
+
+  it('undoes a done note, keeping a live expiry', async () => {
+    const db = makeD1();
+    await make(db, 'n1', { expiresAt: T0 + HOUR });
+    await markNoteDone(db, 'n1', { nowMs: T0, by: 'alex' });
+    const rev = await getNotesRev(db);
+
+    expect(await markNoteUndone(db, 'n1', T0)).toBe('changed');
+    expect(await getNote(db, 'n1')).toMatchObject({ doneAt: null, doneBy: null, expiresAt: iso(T0 + HOUR) });
+    expect(await getNotesRev(db)).toBe(rev + 1);
+  });
+
+  it('undoing a note past its expiry gives it 24 more hours', async () => {
+    const db = makeD1();
+    await make(db, 'n1', { expiresAt: T0 - HOUR });
+    await setDone(db, 'n1', T0 - 30 * 60_000);
+
+    expect(await markNoteUndone(db, 'n1', T0)).toBe('changed');
+    expect(await getNote(db, 'n1')).toMatchObject({ doneAt: null, doneBy: null, expiresAt: iso(T0 + 24 * HOUR) });
+  });
+
+  it('undoing a note that is not done changes nothing', async () => {
+    const db = makeD1();
+    await make(db, 'n1');
+    const rev = await getNotesRev(db);
+
+    expect(await markNoteUndone(db, 'n1', T0)).toBe('unchanged');
+    expect(await getNotesRev(db)).toBe(rev);
+  });
+
+  it('refuses a note that is not showing, and leaves it and the revision alone', async () => {
+    const db = makeD1();
+    await make(db, 'expired', { expiresAt: T0 - 1 });
+    await make(db, 'old-done');
+    await setDone(db, 'old-done', T0 - 25 * HOUR);
+    await make(db, 'dismissed');
+    await setDismissed(db, 'dismissed');
+    const before = await listNotes(db);
+    const rev = await getNotesRev(db);
+
+    expect(await markNoteDone(db, 'expired', { nowMs: T0, by: 'alex' })).toBe('not-visible');
+    for (const id of ['old-done', 'dismissed', 'missing']) {
+      expect(await markNoteDone(db, id, { nowMs: T0, by: 'alex' }), `done ${id}`).toBe('not-visible');
+      expect(await markNoteUndone(db, id, T0), `undone ${id}`).toBe('not-visible');
+    }
+
+    expect(await listNotes(db)).toEqual(before);
+    expect(await getNotesRev(db)).toBe(rev);
+  });
+
+  it('lists the visible notes: new first, then done, each newest first, skipping the rest', async () => {
+    const db = makeD1();
+    await make(db, 'a', { createdAt: T0 - 3 * HOUR });
+    await make(db, 'b', { createdAt: T0 - HOUR });
+    await make(db, 'c', { createdAt: T0 - 2 * HOUR, expiresAt: T0 - 22 * HOUR });
+    await setDone(db, 'c', T0 - 23 * HOUR);
+    await make(db, 'd');
+    await setDone(db, 'd', T0 - 25 * HOUR);
+    await make(db, 'e', { expiresAt: T0 - 1 });
+
+    expect((await listVisibleNotes(db, T0)).map((n) => n.id)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('lists at most 100 visible notes, newest first', async () => {
+    const db = makeD1();
+    const at = (i: number) => T0 - 1_000_000 + i * 1000;
+    for (let i = 0; i < 101; i++) await make(db, `n${String(i).padStart(3, '0')}`, { createdAt: at(i) });
+
+    const visible = await listVisibleNotes(db, T0);
+    expect(visible).toHaveLength(100);
+    expect(visible[0]!.id).toBe('n100');
+    expect(visible[99]!.id).toBe('n001');
   });
 });

@@ -183,11 +183,11 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-- `db:migrate:remote` applies the files in `migrations/` (0001 to 0009 today) to the `homeboard`
+- `db:migrate:remote` applies the files in `migrations/` (0001 to 0010 today) to the `homeboard`
   database.
 - **Migrate first, then deploy, every time.** A Worker deployed ahead of its migrations fails on
   the columns it expects. Pairing needs 0006, adding an event from the fridge needs 0007, and
-  texted notes and the fast notes check need 0008 and 0009.
+  texted notes and the fast notes check need 0008 and 0009, and marking a note done needs 0010.
 - `deploy` runs `vite build`, then `wrangler deploy`.
 - After any change to `wrangler.jsonc`, run `npm run deploy` again.
 
@@ -364,7 +364,12 @@ Anything else is dropped: the Worker answers 200 with an empty body, and the sen
 A bad or missing signature, a body over the 64 KB cap (declared or streamed) and a stale or
 future timestamp each get 401 with an empty body. Logs show phone numbers as only their last
 two digits, and never the text of a dropped message. A note is cut at a word with "…" past 140
-characters, and a texted note stays until someone taps it off, or for a week at most.
+characters, and a texted note stays until it expires, or for a week at most. Checking a note off
+on Home (with the check box at its top right) or tapping **Done** on the phone page's Note tab
+doesn't delete it: it stays on the board, struck through and signed ("✓ Done by alex · 7:10pm", or
+"✓ Done · …" from Home), for 24 hours, then leaves on its own. Open notes take the fridge's slots
+first, and unchecking a note past its expiry gives it 24 hours more. The Board can't be tapped.
+Only **Clear** on the phone page deletes a note; the fridge never can.
 
 **Spoofing is possible.** Anyone who can fake an allowed sender's caller ID can put a fake note on
 the fridge. Nothing else is read or written, and the 140-character cap and the hourly limit bound

@@ -1,6 +1,6 @@
 // What the fridge frame polls. Every route here is behind `deviceAuth` (see worker.ts).
 import { Hono } from 'hono';
-import { getNotesRev, listCalendars, listOpenNotes, listPeople } from '../db/repos';
+import { getNotesRev, listCalendars, listVisibleNotes, listPeople } from '../db/repos';
 import { fromDb, type PhotoRow } from '../db/rows';
 import { getSettings } from '../db/settings';
 import { listEventsInRange, listPhotoCandidates } from '../display/queries';
@@ -66,7 +66,7 @@ displayRoutes.get('/state', async (c) => {
     listPeople(db),
     listCalendars(db),
     listEventsInRange(db, storedEventBounds(now, settings.timezone)),
-    listOpenNotes(db, now),
+    listVisibleNotes(db, now),
     listPhotos(db, { now, tz: settings.timezone, filming: isFilming(settings, now) }),
     readCachedWeather(db, settings.location, settings.timezone),
   ]);

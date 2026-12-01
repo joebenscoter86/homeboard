@@ -41,7 +41,7 @@ const weather = (extra: Partial<Weather> = {}): Weather => ({
 });
 /** A note Sam stuck up `minutesAgo` minutes ago. */
 const note = (id: string, minutesAgo: number, extra: Partial<Note> = {}): Note => ({
-  id, text: `Note ${id}`, author: 'Sam', createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), ...extra,
+  id, text: `Note ${id}`, author: 'Sam', createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), doneAt: null, doneBy: null, ...extra,
 });
 
 const stateWith = (overrides: Partial<DisplayState> = {}): DisplayState =>
@@ -354,11 +354,25 @@ describe('Board stickies', () => {
     expect(text('.board-more')).toBe('+2 more');
   });
 
+  it('fills the slots with new notes before done ones', () => {
+    const done = { doneAt: new Date(NOW - 5 * 60_000).toISOString(), doneBy: 'alex' };
+    const notes = [note('d1', 10, done), note('d2', 20, done), note('d3', 30, done), note('n1', 40)];
+    renderBoard(stateWith({ notes }));
+    expect(texts('.sticky .sticky-text')).toEqual(['Note n1', 'Note d1', 'Note d2']);
+    expect(text('.board-more')).toBe('+1 more');
+  });
+
+  it('shows a done note as done, with no check box to tap', () => {
+    renderBoard(stateWith({ notes: [note('n1', 10, { doneAt: new Date(NOW - 5 * 60_000).toISOString(), doneBy: 'alex' })] }));
+    expect(stickies().map((sticky) => sticky.classList.contains('sticky-done'))).toEqual([true]);
+    expect(document.querySelector('.sticky-check')).toBeNull();
+  });
+
   it('places them on the photo area as board-sized paper that cannot be dismissed from here', () => {
     renderBoard(stateWith({ notes: [note('n1', 10), note('n2', 20)] }));
     const area = document.querySelector('.board-photos')!;
     expect(stickies().every((sticky) => area.contains(sticky) && sticky.classList.contains('sticky-board'))).toBe(true);
-    expect(document.querySelector('.sticky-dismiss')).toBeNull();
+    expect(document.querySelector('.sticky-check')).toBeNull();
     expect(document.querySelectorAll('button')).toHaveLength(0);
   });
 

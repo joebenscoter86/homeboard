@@ -50,6 +50,19 @@ export function useAction() {
   return { busy, error, run };
 }
 
+/** Calls `reload` each time the page comes back to the front, so a phone left open shows what the fridge changed. */
+export function useRefetchOnVisible(reload: () => void): void {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === 'visible') latest.current();
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+}
+
 /** The time now (epoch ms) at every render, and a render every `everyMs`, so a "time left" counts down on screen. */
 export function useNow(everyMs = 30_000): number {
   const [, setTick] = useState(0);

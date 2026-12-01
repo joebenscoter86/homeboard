@@ -14,7 +14,7 @@ const HOUR_MS = 3_600_000;
 const HISTORY_DAYS = 35;
 /** How long an event is kept after it ends. Sync reads back one day, the display from yesterday (local). */
 const EVENT_DAYS = 3;
-/** How long a note is kept once it is dismissed or expired. Neither the phone nor the fridge shows it then. */
+/** How long a note is kept once it is dismissed, done or expired. Neither the phone nor the fridge shows it then. */
 const NOTE_DAYS = 7;
 
 /** One delete: `sql` takes a single parameter, `cutoff`, and deletes the rows older than it. */
@@ -41,6 +41,7 @@ export function pruneStatements(now: number): PruneStatement[] {
     { sql: 'DELETE FROM events WHERE end < ? AND all_day = 1', cutoff: allDayCutoff },
     { sql: 'DELETE FROM notes WHERE dismissed_at < ?', cutoff: before(NOTE_DAYS) },
     { sql: 'DELETE FROM notes WHERE expires_at < ?', cutoff: before(NOTE_DAYS) },
+    { sql: 'DELETE FROM notes WHERE done_at < ?', cutoff: before(NOTE_DAYS) },
     { sql: 'DELETE FROM photo_ingest_log WHERE at < ?', cutoff: before(HISTORY_DAYS) },
     // Handled event ids need only outlast Telnyx's retries; they go with the logs.
     { sql: 'DELETE FROM sms_events WHERE at < ?', cutoff: before(HISTORY_DAYS) },

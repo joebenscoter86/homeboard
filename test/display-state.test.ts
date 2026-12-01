@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCalendar, createNote, createPerson, dismissNote } from '../src/db/repos';
+import { createCalendar, createNote, createPerson } from '../src/db/repos';
 import type { CalendarRow, EventRow, NoteRow, PhotoRow } from '../src/db/rows';
 import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '../src/db/settings';
 import { buildDisplayState, FILMING_MS } from '../src/display/state';
@@ -47,7 +47,7 @@ const allDay = (eventId: string, start: string, end: string, over: Partial<Event
   event(eventId, start, end, { allDay: 1, ...over });
 
 const note = (id: string, over: Partial<NoteRow> = {}): NoteRow => ({
-  id, text: `note ${id}`, author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: null, dismissedAt: null, ...over,
+  id, text: `note ${id}`, author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: null, dismissedAt: null, doneAt: null, doneBy: null, ...over,
 });
 
 const photo = (id: string, source: PhotoRow['source'], over: object = {}) => ({
@@ -324,6 +324,16 @@ describe('buildDisplayState', () => {
       expect(build({ notes }).notes.map((n) => n.author)).toEqual(['alex', 'sam']);
     });
 
+    it('hides who did a done note while filming', () => {
+      const notes = [note('done', { createdAt: iso(T0), doneAt: iso(T0 - MINUTE), doneBy: 'Jordan' })];
+
+      const state = build({ settings: filming, notes });
+
+      expect(state.notes).toHaveLength(1);
+      expect(state.notes[0]).toMatchObject({ author: '', doneBy: null, doneAt: iso(T0 - MINUTE) });
+      expect(JSON.stringify(state)).not.toContain('Jordan');
+    });
+
     it('is on until filmingUntil and off from then on', () => {
       const s = settings(filmingFor(T0 + FILMING_MS));
 
@@ -358,7 +368,25 @@ describe('buildDisplayState', () => {
       const state = build({ notes });
 
       expect(state.notes.map((n) => n.id)).toEqual(['open', 'expires-later', 'another']);
-      expect(state.notes[0]).toEqual({ id: 'open', text: 'note open', author: 'Alex', createdAt: iso(T0 - HOUR) });
+      expect(state.notes[0]).toEqual({ id: 'open', text: 'note open', author: 'Alex', createdAt: iso(T0 - HOUR), doneAt: null, doneBy: null });
+    });
+
+    it('carries when a note was done and by whom, and drops it after the done window', () => {
+      const notes = [
+        note('done', { doneAt: iso(T0 - 2 * HOUR), doneBy: 'Alex', expiresAt: iso(T0 - HOUR) }),
+        note('stale', { doneAt: iso(T0 - 25 * HOUR), doneBy: 'Alex', expiresAt: null }),
+      ];
+
+      const state = build({ notes });
+
+      expect(state.notes.map((n) => n.id)).toEqual(['done']);
+      expect(state.notes[0]).toMatchObject({ doneAt: iso(T0 - 2 * HOUR), doneBy: 'Alex' });
+    });
+
+    it('keeps the order it is given, with done notes where the repo put them', () => {
+      const notes = [note('new-1'), note('done-1', { doneAt: iso(T0 - HOUR), doneBy: 'Sam' }), note('new-2')];
+
+      expect(build({ notes }).notes.map((n) => n.id)).toEqual(['new-1', 'done-1', 'new-2']);
     });
   });
 
@@ -524,7 +552,7 @@ describe('GET /api/display/state', () => {
         allDay: false, location: 'Somewhere', people: ['p-alex'], busy: false, pending: false,
       }],
       weather: null,
-      notes: [{ id: 'n1', text: 'Milk', author: 'Alex', createdAt: iso(T0 - HOUR) }],
+      notes: [{ id: 'n1', text: 'Milk', author: 'Alex', createdAt: iso(T0 - HOUR), doneAt: null, doneBy: null }],
       photos: [],
       config: {
         timezone: LA, idle: DEFAULT_SETTINGS.idle, brightness: DEFAULT_SETTINGS.brightness, filming: false,
@@ -712,7 +740,7 @@ describe('GET /api/display/state', () => {
       const { db, state } = await setup();
       await createNote(db, { id: 'open', text: 'Milk', author: 'Alex', createdAt: iso(T0 - 3 * HOUR) });
       await createNote(db, { id: 'done', text: 'Bins', author: 'Sam', createdAt: iso(T0 - 2 * HOUR) });
-      await dismissNote(db, 'done', iso(T0 - HOUR));
+      await db.prepare('UPDATE notes SET dismissed_at = ? WHERE id = ?').bind(iso(T0 - HOUR), 'done').run();
       await createNote(db, { id: 'old', text: 'Party', author: 'Sam', createdAt: iso(T0 - 5 * HOUR), expiresAt: iso(T0 - HOUR) });
       await createNote(db, { id: 'soon', text: 'Call Gran', author: 'Alex', createdAt: iso(T0 - HOUR), expiresAt: iso(T0 + HOUR) });
 

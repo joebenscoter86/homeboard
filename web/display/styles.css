@@ -180,13 +180,22 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   60% { transform: translateY(0) rotate(calc(var(--tilt) + 3deg)); opacity: 1; }
   100% { transform: translateY(0) rotate(var(--tilt)); opacity: 1; }
 }
+/* A done sticky: paler paper (a fixed tint per colour, plain hex), struck-through text that stays
+   readable, and a lighter ink. No opacity on the whole note and no transition: it just changes. */
+.sticky-done { color: #6b6258; }
+.sticky-done.paper-0 { background: #fff8cf; }
+.sticky-done.paper-1 { background: #ffe8ee; }
+.sticky-done.paper-2 { background: #e3f4e3; }
+.sticky-done.paper-3 { background: #e1f0fb; }
+.sticky-done .sticky-text { text-decoration: line-through; }
+.sticky-done .byline { color: #6b6258; }
 /* The button floats at the top right, so the text wraps beside it and then runs full width below. */
-.sticky-dismiss {
+.sticky-check {
   float: right; width: 48px; height: 48px; margin: -8px -10px 2px 6px;
   display: flex; align-items: center; justify-content: center;
   border-radius: 24px; color: #5a5147;
 }
-.sticky-dismiss:active { background: rgba(0, 0, 0, 0.1); }
+.sticky-check:active { background: rgba(0, 0, 0, 0.1); }
 .more-notes { flex: none; padding-left: 6px; font-size: 16px; color: var(--faint); }
 
 /* The days */
