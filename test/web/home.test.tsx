@@ -414,17 +414,30 @@ describe('Home notes', () => {
   });
 
   it('keeps showing the tap until a new state agrees, then goes by the state', async () => {
+    const calls = deferredFetch();
+    const view = renderHome(stateWith({ notes: [note()] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    view.setState(stateWith({ notes: [note()] })); // a poll from before the Worker had it
+    expect(isDone('Dinner is in the oven')).toBe(true);
+    calls[0].answer(new Response(null, { status: 204 }));
+    await settle();
+
+    view.setState(stateWith({ notes: [note({ doneAt: '2026-10-22T14:04:00Z', doneBy: null })] }));
+    expect(isDone('Dinner is in the oven')).toBe(true);
+    view.setState(stateWith({ notes: [note()] })); // undone on the phone since: the tap no longer holds it
+    expect(isDone('Dinner is in the oven')).toBe(false);
+  });
+
+  it('goes by the first state after the Worker has taken the tap, even when that state disagrees', async () => {
     vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
     const view = renderHome(stateWith({ notes: [note()] }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
-    view.setState(stateWith({ notes: [note()] })); // a poll from before the tap
     expect(isDone('Dinner is in the oven')).toBe(true);
 
-    view.setState(stateWith({ notes: [note({ doneAt: '2026-10-22T14:04:00Z', doneBy: null })] }));
-    expect(isDone('Dinner is in the oven')).toBe(true);
-    view.setState(stateWith({ notes: [note()] })); // undone on the phone since: the tap no longer holds it
+    view.setState(stateWith({ notes: [note()] })); // undone on the phone before this poll
     expect(isDone('Dinner is in the oven')).toBe(false);
   });
 

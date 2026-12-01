@@ -40,6 +40,10 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
   // The latest tap on each note, so an answer to an earlier one cannot undo a later one.
   const taps = useRef(new Map<string, number>());
+  // How many states the cleanup below has looked at, and for each tap the Worker has taken, that
+  // count when it did: a state after that is the server's word, and wins.
+  const statesSeen = useRef(0);
+  const confirmed = useRef(new Map<string, number>());
 
   const columns = layoutDays(state.events, {
     nowMs, tz, days: DAYS, maxPerDay: MAX_PER_DAY, filter: person === null ? null : new Set([person]),
@@ -49,13 +53,19 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   const notes = forFridge(withOverrides(visible, overrides, new Date(nowMs).toISOString()));
   const arrivals = useArrivals(state.notes);
 
-  // A tap holds until the state agrees with it, or the note has left the state.
+  // A tap holds until the state agrees with it, the note has left the state, or a state has come
+  // since the Worker took the tap (someone may have changed the note again on the phone).
   useEffect(() => {
+    const seen = ++statesSeen.current;
     setOverrides((current) => {
       let next: Map<string, boolean> | null = null;
       for (const [id, done] of current) {
         const note = state.notes.find((n) => n.id === id);
-        if (note === undefined || (note.doneAt !== null) === done) (next ??= new Map(current)).delete(id);
+        const takenAt = confirmed.current.get(id);
+        if (note === undefined || (note.doneAt !== null) === done || (takenAt !== undefined && seen > takenAt)) {
+          (next ??= new Map(current)).delete(id);
+          confirmed.current.delete(id);
+        }
       }
       return next ?? current;
     });
@@ -73,12 +83,13 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   /**
    * Shows the note checked off (or back on) at once and tells the Worker. If that fails the note
    * snaps back, since the next state would show it as it was anyway; if the note is gone already, it
-   * leaves the screen. An answer to a tap that a later one on the same note has overtaken changes
-   * nothing.
+   * leaves the screen. Once it has worked, the next state decides. An answer to a tap that a later
+   * one on the same note has overtaken changes nothing.
    */
   async function toggleDone(id: string, done: boolean): Promise<void> {
     const tap = (taps.current.get(id) ?? 0) + 1;
     taps.current.set(id, tap);
+    confirmed.current.delete(id);
     setOverrides((current) => new Map(current).set(id, done));
     let status = 0; // 0: no answer
     try {
@@ -91,9 +102,13 @@ export function Home({ personFilter, ...bar }: HomeProps) {
     } catch {
       // Nothing to do: `status` stays 0.
     }
-    if (taps.current.get(id) === tap && status !== 200) {
-      if (status === 404) setGone((current) => new Set(current).add(id));
-      release(id);
+    if (taps.current.get(id) === tap) {
+      if (status === 200) {
+        confirmed.current.set(id, statesSeen.current);
+      } else {
+        if (status === 404) setGone((current) => new Set(current).add(id));
+        release(id);
+      }
     }
     poller.pokeNow();
   }
