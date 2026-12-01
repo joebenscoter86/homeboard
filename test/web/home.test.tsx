@@ -496,6 +496,45 @@ describe('Home notes', () => {
     expect(isDone('Dinner is in the oven')).toBe(false); // the state, which someone changed back on the phone
   });
 
+  const slots = () => [...document.querySelectorAll('.sticky .sticky-text')].map((el) => el.textContent);
+  const checkOf = (text: string) => screen.getByText(text).closest('.sticky')!.querySelector('button')!;
+
+  it('keeps a note ticked on Home in its slot, so the tick can be undone in place, until Home is left', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    const notes = [1, 2, 3].map((n) => note({ id: `n${n}`, text: `Note ${n}`, createdAt: `2026-10-22T1${4 - n}:00:00Z` }));
+    const view = renderHome(stateWith({ notes }));
+    expect(slots()).toEqual(['Note 1', 'Note 2']);
+
+    fireEvent.click(checkOf('Note 1'));
+    expect(slots()).toEqual(['Note 1', 'Note 2']); // not behind the open notes, in "+1 more notes"
+    expect(isDone('Note 1')).toBe(true);
+    await settle();
+    const ticked = [{ ...notes[0], doneAt: '2026-10-22T14:05:00Z' }, notes[1], notes[2]];
+    view.setState(stateWith({ notes: ticked })); // the server agrees, and orders it last
+    expect(slots()).toEqual(['Note 1', 'Note 2']);
+
+    fireEvent.click(checkOf('Note 1'));
+    expect(isDone('Note 1')).toBe(false);
+    expect(slots()).toEqual(['Note 1', 'Note 2']);
+    await settle();
+
+    cleanup();
+    renderHome(stateWith({ notes: ticked })); // the next visit: open notes first
+    expect(slots()).toEqual(['Note 2', 'Note 3']);
+  });
+
+  it('does not swap two open notes when the first is ticked', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    const notes = [note({ id: 'n1', text: 'Note 1' }), note({ id: 'n2', text: 'Note 2', createdAt: '2026-10-22T12:00:00Z' })];
+    renderHome(stateWith({ notes }));
+
+    fireEvent.click(checkOf('Note 1'));
+    expect(slots()).toEqual(['Note 1', 'Note 2']);
+    expect(isDone('Note 1')).toBe(true);
+    expect(isDone('Note 2')).toBe(false);
+    await settle();
+  });
+
   it('ends in the state of the last tap when an earlier request answers late', async () => {
     const calls = deferredFetch();
     const view = renderHome(stateWith({ notes: [note()] }));

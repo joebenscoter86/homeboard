@@ -4,14 +4,17 @@ import type { Note } from '@shared/types';
 
 const createdMs = (note: Note): number => Date.parse(note.createdAt) || 0;
 
+const NONE: ReadonlyMap<string, boolean> = new Map();
+
 /**
  * New notes first, then done ones, each newest first: the newest is the one most likely to have just
  * been texted, and a note still to do matters more than one checked off. Stable, so notes stuck up
- * at the same time keep the server's order.
+ * at the same time keep the server's order. A note in `sortAs` is placed as if its done-ness were
+ * the one given there (Home keeps a note it has just ticked where it was).
  */
-export function forFridge(notes: Note[]): Note[] {
-  return [...notes].sort((x, y) =>
-    Number(x.doneAt !== null) - Number(y.doneAt !== null) || createdMs(y) - createdMs(x));
+export function forFridge(notes: Note[], sortAs: ReadonlyMap<string, boolean> = NONE): Note[] {
+  const done = (note: Note): number => Number(sortAs.get(note.id) ?? note.doneAt !== null);
+  return [...notes].sort((x, y) => done(x) - done(y) || createdMs(y) - createdMs(x));
 }
 
 /**

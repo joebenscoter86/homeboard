@@ -235,6 +235,8 @@ doesn't fix it. Mapping Access emails to display names is a separate change.
   passes nothing, as now.
 - Home still shows 2 notes and then "+N more notes". New notes fill the slots before done ones (the
   order comes from the server).
+- A note ticked or unticked on Home **keeps its slot until Home is left**, so a mis-tap can be
+  undone in place. The next visit to Home, and the Board, order open notes first.
 
 **Board (`Board.tsx`):** 3 slots and "+N more", as now, filled new-first and then done. Its local
 `newestFirst` sort must not undo the server's order. Either sort by (done, createdAt) or drop the
@@ -332,7 +334,7 @@ fork. Each one can be overruled before building.
 
 1. A done note stays up **24 hours** after it's done, even past its original expiry.
 2. Done notes **count toward the fridge's slots** (Home 2, Board 3), but always **after** the new
-   notes.
+   notes (on Home, a note you just tapped keeps its slot until you leave Home).
 3. The fridge's ✕ is **replaced by a check box**. The fridge can no longer remove a note at once;
    deleting is phone-only.
 4. **Unchecking** a note whose expiry has passed gives it 24 more hours as New, rather than letting

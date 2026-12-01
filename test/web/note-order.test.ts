@@ -28,6 +28,13 @@ describe('forFridge', () => {
     expect(ids(forFridge([...notes].reverse()))).toEqual(['c', 'b', 'a']);
     expect(ids(notes)).toEqual(['a', 'b', 'c']);
   });
+
+  it('places a note given in sortAs by the done-ness given there instead of its own', () => {
+    const doneAt = new Date(NOW - HOUR).toISOString();
+    const notes = [note('ticked', 1, { doneAt, doneBy: null }), note('open', 2), note('unticked', 3), note('done', 4, { doneAt, doneBy: 'alex' })];
+    expect(ids(forFridge(notes))).toEqual(['open', 'unticked', 'ticked', 'done']);
+    expect(ids(forFridge(notes, new Map([['ticked', false], ['unticked', true]])))).toEqual(['ticked', 'open', 'unticked', 'done']);
+  });
 });
 
 describe('withOverrides', () => {

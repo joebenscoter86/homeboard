@@ -51,13 +51,16 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   // The overrides as last rendered, for a request's answer to look at.
   const held = useRef(overrides);
   held.current = overrides;
+  // Each note tapped since Home opened, and whether it was done at its first tap: it keeps that
+  // place in the order until Home is left, so a mis-tap can be undone where it happened.
+  const placed = useRef(new Map<string, boolean>());
 
   const columns = layoutDays(state.events, {
     nowMs, tz, days: DAYS, maxPerDay: MAX_PER_DAY, filter: person === null ? null : new Set([person]),
   });
   const people = new Map(state.people.map((p) => [p.id, p]));
   const visible = state.notes.filter((note) => !gone.has(note.id));
-  const notes = forFridge(withOverrides(visible, overrides, new Date(nowMs).toISOString()));
+  const notes = forFridge(withOverrides(visible, overrides, new Date(nowMs).toISOString()), placed.current);
   const arrivals = useArrivals(state.notes);
 
   /** Forgets that the Worker took the tap on this note, and stops its timer. */
@@ -106,6 +109,7 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   async function toggleDone(id: string, done: boolean): Promise<void> {
     const tap = (taps.current.get(id) ?? 0) + 1;
     taps.current.set(id, tap);
+    if (!placed.current.has(id)) placed.current.set(id, !done);
     unconfirm(id);
     setOverrides((current) => new Map(current).set(id, done));
     let status = 0; // 0: no answer
