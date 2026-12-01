@@ -200,6 +200,26 @@ describe('sticky styles', () => {
     expect(block).not.toMatch(/opacity|transition|animation/);
   });
 
+  it('keeps a done sticky\'s text and byline at 4.5:1 or more on every done paper', () => {
+    /** WCAG relative luminance of a #rrggbb color. */
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const colorOf = (selector: RegExp) => css.match(selector)![1];
+    const inks = [colorOf(/\.sticky-done\s*\{\s*color:\s*(#[0-9a-f]{6})/i), colorOf(/\.sticky-done \.byline\s*\{\s*color:\s*(#[0-9a-f]{6})/i)];
+    const papers = [...css.matchAll(/\.sticky-done\.paper-\d\s*\{\s*background:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]);
+    expect(papers).toHaveLength(4);
+    for (const ink of inks) for (const paper of papers) expect(ratio(ink, paper), `${ink} on ${paper}`).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('loads the handwriting font from the bundle', () => {
     expect(css).toMatch(/@font-face\s*\{[^}]*Caveat[^}]*font-display:\s*block/);
   });

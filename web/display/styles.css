@@ -188,7 +188,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sticky-done.paper-2 { background: #e3f4e3; }
 .sticky-done.paper-3 { background: #e1f0fb; }
 .sticky-done .sticky-text { text-decoration: line-through; }
-.sticky-done .byline { color: #7a7066; }
+.sticky-done .byline { color: #6b6258; }
 /* The button floats at the top right, so the text wraps beside it and then runs full width below. */
 .sticky-check {
   float: right; width: 48px; height: 48px; margin: -8px -10px 2px 6px;
