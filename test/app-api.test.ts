@@ -814,7 +814,7 @@ describe('/api/app/notes', () => {
     await post('/api/app/notes', { text: 'Stays up' });
 
     expect((await state()).notes.map((n) => n.text).sort()).toEqual(['Dinner is in the oven', 'Stays up']);
-    expect((await state()).notes.find((n) => n.id === note.id)).toEqual({ id: note.id, text: 'Dinner is in the oven', author: 'alex', createdAt: iso(T0) });
+    expect((await state()).notes.find((n) => n.id === note.id)).toEqual({ id: note.id, text: 'Dinner is in the oven', author: 'alex', createdAt: iso(T0), doneAt: null, doneBy: null });
 
     expect((await asFrame('POST', `/api/display/notes/${note.id}/dismiss`)).status).toBe(204);
 

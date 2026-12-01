@@ -41,7 +41,7 @@ const weather = (extra: Partial<Weather> = {}): Weather => ({
 });
 /** A note Sam stuck up `minutesAgo` minutes ago. */
 const note = (id: string, minutesAgo: number, extra: Partial<Note> = {}): Note => ({
-  id, text: `Note ${id}`, author: 'Sam', createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), ...extra,
+  id, text: `Note ${id}`, author: 'Sam', createdAt: new Date(NOW - minutesAgo * 60_000).toISOString(), doneAt: null, doneBy: null, ...extra,
 });
 
 const stateWith = (overrides: Partial<DisplayState> = {}): DisplayState =>

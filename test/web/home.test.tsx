@@ -313,7 +313,7 @@ describe('Home weather', () => {
 
 describe('Home notes', () => {
   const note = (extra: Partial<Note> = {}): Note => ({
-    id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z', ...extra,
+    id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z', doneAt: null, doneBy: null, ...extra,
   });
 
   it('shows a note with who wrote it and when', () => {

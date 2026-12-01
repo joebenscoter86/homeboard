@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const NOW = Date.parse('2026-10-22T14:00:00Z');
 const note = (extra: Partial<Note> = {}): Note => ({
-  id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z', ...extra,
+  id: 'n1', text: 'Dinner is in the oven', author: 'Sam', createdAt: '2026-10-22T13:48:00Z', doneAt: null, doneBy: null, ...extra,
 });
 const draw = (extra: Partial<Parameters<typeof StickyNote>[0]> = {}) =>
   render(<StickyNote note={note()} tz="America/Los_Angeles" nowMs={NOW} arrived={false} {...extra} />);
