@@ -246,7 +246,7 @@ describe('Note', () => {
       'GET /api/app/notes': () => ({ notes }),
       'POST /api/app/notes': (call) => {
         const { text } = call.body as { text: string };
-        const note = { id: 'n1', text, author: 'alex', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 4 * 3_600_000).toISOString() };
+        const note = { id: 'n1', text, author: 'alex', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 4 * 3_600_000).toISOString(), doneAt: null, doneBy: null };
         notes = [note];
         return json({ note }, 201);
       },
@@ -283,6 +283,105 @@ describe('Note', () => {
     expect(screen.getByText('140/140')).toBeTruthy();
     type('Note', 'x'.repeat(141));
     await waitFor(() => expect(post.disabled).toBe(true));
+  });
+
+  describe('done and undo', () => {
+    const fridgeNote = (over: Partial<FridgeNote> = {}): FridgeNote => ({
+      id: 'n1', text: 'Milk', author: 'alex', createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 4 * 3_600_000).toISOString(), doneAt: null, doneBy: null, ...over,
+    });
+    const doneTwoHoursAgo = (over: Partial<FridgeNote> = {}) =>
+      fridgeNote({ doneAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), doneBy: 'alex', ...over });
+
+    it('marks a new note done, then fetches the list again', async () => {
+      let notes = [fridgeNote()];
+      const calls = fakeApi({
+        'GET /api/app/notes': () => ({ notes }),
+        'POST /api/app/notes/n1/done': () => {
+          notes = [doneTwoHoursAgo()];
+          return noContent();
+        },
+      });
+      render(<Note />);
+
+      await screen.findByText('Milk');
+      expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+      click('Done');
+      expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
+      expect(sent(calls, 'POST', '/api/app/notes/n1/done')).toHaveLength(1);
+      expect(sent(calls, 'GET', '/api/app/notes')).toHaveLength(2);
+    });
+
+    it('shows a done note struck through with who, when and how long is left', async () => {
+      fakeApi({ 'GET /api/app/notes': () => ({ notes: [doneTwoHoursAgo()] }) });
+      render(<Note />);
+
+      const text = await screen.findByText('Milk');
+      expect(text.closest('li')?.className).toContain('done');
+      expect(screen.getByText('Done by alex · 2 h ago')).toBeTruthy();
+      expect(screen.getByText('leaves the fridge in 22 h')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    });
+
+    it('leaves out the name when no one is recorded', async () => {
+      fakeApi({ 'GET /api/app/notes': () => ({ notes: [doneTwoHoursAgo({ doneBy: null })] }) });
+      render(<Note />);
+      expect(await screen.findByText('Done · 2 h ago')).toBeTruthy();
+    });
+
+    it('undoes a done note, then fetches the list again', async () => {
+      let notes = [doneTwoHoursAgo()];
+      const calls = fakeApi({
+        'GET /api/app/notes': () => ({ notes }),
+        'POST /api/app/notes/n1/undone': () => {
+          notes = [fridgeNote()];
+          return noContent();
+        },
+      });
+      render(<Note />);
+
+      await screen.findByText('Milk');
+      click('Undo');
+      expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy();
+      expect(sent(calls, 'POST', '/api/app/notes/n1/undone')).toHaveLength(1);
+      expect(sent(calls, 'GET', '/api/app/notes')).toHaveLength(2);
+    });
+
+    it('fetches the list again, with no error, when the note is already gone (404)', async () => {
+      let notes = [fridgeNote()];
+      const calls = fakeApi({
+        'GET /api/app/notes': () => ({ notes }),
+        'POST /api/app/notes/n1/done': () => {
+          notes = [];
+          return failure('unknown note', 404);
+        },
+      });
+      render(<Note />);
+
+      await screen.findByText('Milk');
+      click('Done');
+      expect(await screen.findByText('Nothing on the fridge right now.')).toBeTruthy();
+      expect(screen.queryByText(/unknown note/i)).toBeNull();
+      expect(sent(calls, 'GET', '/api/app/notes')).toHaveLength(2);
+    });
+
+    it('fetches the list again when the page becomes visible', async () => {
+      const calls = fakeApi({ 'GET /api/app/notes': () => ({ notes: [] }) });
+      render(<Note />);
+      await screen.findByText('Nothing on the fridge right now.');
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      fireEvent(document, new Event('visibilitychange'));
+      await waitFor(() => expect(sent(calls, 'GET', '/api/app/notes')).toHaveLength(2));
+    });
+
+    it('tells the lifetime and done rule in the hint', async () => {
+      fakeApi({ 'GET /api/app/notes': () => ({ notes: [] }) });
+      render(<Note />);
+      expect(await screen.findByText('It shows on the fridge until it runs out. Mark it done and it stays up, checked off, for a day.')).toBeTruthy();
+    });
   });
 });
 

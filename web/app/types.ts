@@ -36,6 +36,10 @@ export interface FridgeNote {
   author: string;
   createdAt: string;
   expiresAt: string | null;
+  /** When someone checked it off, or null while it is still open. */
+  doneAt: string | null;
+  /** The local part of the Access email that checked it off, or null (the fridge, or no one known). */
+  doneBy: string | null;
 }
 
 export type CalendarKind = 'google' | 'ics';
