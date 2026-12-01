@@ -354,7 +354,31 @@ describe('Home notes', () => {
     expect(screen.getByText('+2 more notes')).toBeTruthy();
   });
 
-  it('dismisses a note at once, tells the Worker, and asks for a new state', async () => {
+  it('fills the two slots with new notes before done ones', () => {
+    const done = { doneAt: '2026-10-22T13:00:00Z', doneBy: 'alex' };
+    const notes = [
+      note({ id: 'n1', text: 'Done newest', createdAt: '2026-10-22T14:00:00Z', ...done }),
+      note({ id: 'n2', text: 'Done older', createdAt: '2026-10-22T12:00:00Z', ...done }),
+      note({ id: 'n3', text: 'Still to do', createdAt: '2026-10-22T10:00:00Z' }),
+    ];
+    renderHome(stateWith({ notes }));
+
+    expect([...document.querySelectorAll('.sticky .sticky-text')].map((el) => el.textContent)).toEqual(['Still to do', 'Done newest']);
+    expect(screen.getByText('+1 more notes')).toBeTruthy();
+  });
+
+  /** Stands in for the Worker: each request waits until the test answers it. */
+  function deferredFetch() {
+    const calls: { url: string; method?: string; answer(res: Response | Error): void }[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) =>
+      new Promise<Response>((resolve, reject) => {
+        calls.push({ url, method: init.method, answer: (res) => (res instanceof Error ? reject(res) : resolve(res)) });
+      }));
+    return calls;
+  }
+  const isDone = (text: string) => screen.getByText(text).closest('.sticky')!.classList.contains('sticky-done');
+
+  it('checks a note off at once, tells the Worker, and asks for a new state', async () => {
     const calls: { url: string; method?: string }[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
       calls.push({ url, method: init.method });
@@ -363,38 +387,94 @@ describe('Home notes', () => {
     renderHome(stateWith({ notes: [note()] }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
-    expect(screen.queryByText('Dinner is in the oven')).toBeNull(); // at once, before the Worker has answered
+    expect(isDone('Dinner is in the oven')).toBe(true); // at once, before the Worker has answered
+    expect(document.querySelector('.byline')!.textContent).toBe('✓ Done · 7:05am');
     await settle();
 
-    expect(screen.queryByText('Dinner is in the oven')).toBeNull();
-    expect(calls).toEqual([{ url: '/api/display/notes/n1/dismiss', method: 'POST' }]);
+    expect(isDone('Dinner is in the oven')).toBe(true);
+    expect(calls).toEqual([{ url: '/api/display/notes/n1/done', method: 'POST' }]);
     expect(pokeNow).toHaveBeenCalledTimes(1);
   });
 
-  it('brings the note back if the Worker could not be told (an unhandled rejection would fail the run)', async () => {
+  it('unchecks a done note through /undone', async () => {
+    const calls: { url: string; method?: string }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      calls.push({ url, method: init.method });
+      return new Response(null, { status: 204 });
+    });
+    renderHome(stateWith({ notes: [note({ doneAt: '2026-10-22T13:50:00Z', doneBy: 'alex' })] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark not done' }));
+    expect(isDone('Dinner is in the oven')).toBe(false);
+    expect(document.querySelector('.byline')!.textContent).toBe('Sam · 6:48am');
+    await settle();
+
+    expect(calls).toEqual([{ url: '/api/display/notes/n1/undone', method: 'POST' }]);
+    expect(pokeNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps showing the tap until a new state agrees, then goes by the state', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    const view = renderHome(stateWith({ notes: [note()] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    await settle();
+    view.setState(stateWith({ notes: [note()] })); // a poll from before the tap
+    expect(isDone('Dinner is in the oven')).toBe(true);
+
+    view.setState(stateWith({ notes: [note({ doneAt: '2026-10-22T14:04:00Z', doneBy: null })] }));
+    expect(isDone('Dinner is in the oven')).toBe(true);
+    view.setState(stateWith({ notes: [note()] })); // undone on the phone since: the tap no longer holds it
+    expect(isDone('Dinner is in the oven')).toBe(false);
+  });
+
+  it('undoes the check if the Worker could not be told (an unhandled rejection would fail the run)', async () => {
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
     renderHome(stateWith({ notes: [note()] }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
 
-    expect(screen.getByText('Dinner is in the oven')).toBeTruthy();
+    expect(isDone('Dinner is in the oven')).toBe(false);
     expect(pokeNow).toHaveBeenCalledTimes(1); // a look at what the server has, either way
   });
 
-  it('brings the note back on a server error too, but not when the note is already gone', async () => {
+  it('undoes the check on a server error too, and takes the note off when it is gone already', async () => {
     let status = 500;
     vi.stubGlobal('fetch', async () => new Response(null, { status }));
-    renderHome(stateWith({ notes: [note()] }));
+    const view = renderHome(stateWith({ notes: [note()] }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
-    expect(screen.getByText('Dinner is in the oven')).toBeTruthy();
+    expect(isDone('Dinner is in the oven')).toBe(false);
 
     status = 404;
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(screen.queryByText('Dinner is in the oven')).toBeNull();
+    view.setState(stateWith({ notes: [note()] })); // a poll that still had it
+    expect(screen.queryByText('Dinner is in the oven')).toBeNull();
+  });
+
+  it('ends in the state of the last tap when an earlier request answers late', async () => {
+    const calls = deferredFetch();
+    const view = renderHome(stateWith({ notes: [note()] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    // The Worker has it done, though its answer to the first tap has not come back yet.
+    view.setState(stateWith({ notes: [note({ doneAt: '2026-10-22T14:05:00Z', doneBy: null })] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark not done' }));
+    expect(isDone('Dinner is in the oven')).toBe(false);
+
+    calls[0].answer(new TypeError('Failed to fetch'));
+    await settle();
+    expect(isDone('Dinner is in the oven')).toBe(false); // the first tap's failure does not bring "done" back
+
+    calls[1].answer(new Response(null, { status: 204 }));
+    await settle();
+    expect(isDone('Dinner is in the oven')).toBe(false);
+    expect(calls.map((c) => c.url)).toEqual(['/api/display/notes/n1/done', '/api/display/notes/n1/undone']);
+    expect(pokeNow).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -436,9 +516,9 @@ describe('Home sizes', () => {
       const size = Math.max(px(block, 'height'), px(block, 'min-height'));
       expect(size, selector).toBeGreaterThanOrEqual(56);
     }
-    // A sticky's dismiss button is a 48px target (spec section 2).
-    const dismiss = rule('.sticky-check');
-    expect(Math.max(px(dismiss, 'width'), px(dismiss, 'min-width'))).toBeGreaterThanOrEqual(48);
-    expect(Math.max(px(dismiss, 'height'), px(dismiss, 'min-height'))).toBeGreaterThanOrEqual(48);
+    // A sticky's check box is a 48px target (spec section 2).
+    const check = rule('.sticky-check');
+    expect(Math.max(px(check, 'width'), px(check, 'min-width'))).toBeGreaterThanOrEqual(48);
+    expect(Math.max(px(check, 'height'), px(check, 'min-height'))).toBeGreaterThanOrEqual(48);
   });
 });
