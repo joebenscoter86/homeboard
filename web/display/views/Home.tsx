@@ -75,7 +75,7 @@ export function Home({ personFilter, ...bar }: HomeProps) {
         <Clock nowMs={nowMs} tz={tz} />
         <Weather weather={state.weather} nowMs={nowMs} />
         {notes.slice(0, MAX_NOTES).map((note) => (
-          <StickyNote key={note.id} note={note} tz={tz} nowMs={nowMs} arrived={arrivals.has(note.id)} onDismiss={(id) => void dismiss(id)} />
+          <StickyNote key={note.id} note={note} tz={tz} nowMs={nowMs} arrived={arrivals.has(note.id)} onToggleDone={(id) => void dismiss(id)} />
         ))}
         {notes.length > MAX_NOTES && <p class="more-notes">{`+${notes.length - MAX_NOTES} more notes`}</p>}
       </section>

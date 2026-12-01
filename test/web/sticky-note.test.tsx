@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Note } from '@shared/types';
-import { StickyNote } from '../../web/display/components/StickyNote';
+import { StickyNote, bylineOf } from '../../web/display/components/StickyNote';
 import { stickyLook, textSizeClass } from '../../web/display/logic/sticky';
 import { useArrivals } from '../../web/display/useArrivals';
 import css from '../../web/display/styles.css?raw';
@@ -76,14 +76,60 @@ describe('StickyNote', () => {
     expect(el.classList.contains('sticky-l')).toBe(true);
   });
 
-  it('has a dismiss button only with a handler, and passes it the id', () => {
+  it('has a check button only with a handler, and asks for the other state', () => {
     draw();
-    expect(screen.queryByRole('button', { name: 'Dismiss note' })).toBeNull();
+    expect(document.querySelector('.sticky-check')).toBeNull();
     cleanup();
-    const onDismiss = vi.fn();
-    draw({ onDismiss });
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
-    expect(onDismiss).toHaveBeenCalledWith('n1');
+    const onToggleDone = vi.fn();
+    draw({ onToggleDone });
+    const mark = screen.getByRole('button', { name: 'Mark done' });
+    expect(mark.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mark);
+    expect(onToggleDone).toHaveBeenLastCalledWith('n1', true);
+    cleanup();
+    draw({ onToggleDone, note: note({ doneAt: '2026-10-22T13:55:00Z' }) });
+    const unmark = screen.getByRole('button', { name: 'Mark not done' });
+    expect(unmark.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(unmark);
+    expect(onToggleDone).toHaveBeenLastCalledWith('n1', false);
+  });
+
+  it('marks a done note with sticky-done and signs it', () => {
+    draw({ note: note({ doneAt: '2026-10-22T14:10:00Z', doneBy: 'alex' }) });
+    expect(document.querySelector('.sticky')!.classList.contains('sticky-done')).toBe(true);
+    expect(screen.getByText('✓ Done by alex · 7:10am')).toBeTruthy();
+    cleanup();
+    draw();
+    expect(document.querySelector('.sticky')!.classList.contains('sticky-done')).toBe(false);
+  });
+
+  it('does not play the stick animation when a mounted note turns done', () => {
+    const { rerender } = draw();
+    rerender(<StickyNote note={note({ doneAt: '2026-10-22T14:00:00Z' })} tz="America/Los_Angeles" nowMs={NOW} arrived={false} />);
+    const el = document.querySelector('.sticky')!;
+    expect(el.classList.contains('sticky-done')).toBe(true);
+    expect(el.classList.contains('sticky-arrived')).toBe(false);
+  });
+});
+
+describe('bylineOf', () => {
+  const tz = 'America/Los_Angeles';
+  it('signs a note done today, with or without a name', () => {
+    const done = '2026-10-23T02:10:00Z'; // 7:10pm on the 22nd in Los Angeles
+    const now = Date.parse('2026-10-23T03:00:00Z');
+    expect(bylineOf(note({ doneAt: done, doneBy: 'alex' }), tz, now)).toBe('✓ Done by alex · 7:10pm');
+    expect(bylineOf(note({ doneAt: done, doneBy: null }), tz, now)).toBe('✓ Done · 7:10pm');
+  });
+
+  it('adds the weekday for a note done on an earlier day', () => {
+    const done = '2026-10-23T02:10:00Z'; // Thursday 22nd, 7:10pm
+    const now = Date.parse('2026-10-24T03:00:00Z'); // Friday 23rd evening
+    expect(bylineOf(note({ doneAt: done, doneBy: 'alex' }), tz, now)).toBe('✓ Done by alex · Thu 7:10pm');
+  });
+
+  it('leaves a new note as it was, and a done one without an author still signs', () => {
+    expect(bylineOf(note(), tz, NOW)).toBe('Sam · 6:48am');
+    expect(bylineOf(note({ author: '', doneAt: '2026-10-22T14:10:00Z' }), tz, NOW)).toBe('✓ Done · 7:10am');
   });
 });
 
@@ -116,7 +162,7 @@ describe('sticky styles', () => {
   });
 
   it('keeps the paper flat, in 6-digit hex, with no shadow', () => {
-    const papers = [...css.matchAll(/\.paper-\d\s*\{([^}]*)\}/g)];
+    const papers = [...css.matchAll(/^\.paper-\d\s*\{([^}]*)\}/gm)];
     expect(papers).toHaveLength(4);
     for (const [, body] of papers) {
       expect(body).toMatch(/background:\s*#[0-9a-f]{6}\s*;/i);
@@ -142,6 +188,16 @@ describe('sticky styles', () => {
     expect(size('sticky-l')).toBe(28);
     expect(size('sticky-m')).toBe(22);
     expect(size('sticky-s')).toBe(18);
+  });
+
+  it('draws a done sticky paler, struck through and a step lighter, with no opacity or transition', () => {
+    const done = [...css.matchAll(/\.sticky-done\.paper-(\d)\s*\{([^}]*)\}/g)];
+    expect(done.map((m) => m[1])).toEqual(['0', '1', '2', '3']);
+    for (const [, , body] of done) expect(body).toMatch(/background:\s*#[0-9a-f]{6}\s*;/i);
+    expect(css.match(/\.sticky-done \.sticky-text\s*\{[^}]*\}/)![0]).toMatch(/text-decoration:\s*line-through/);
+    expect(css.match(/\.sticky-done\s*\{[^}]*\}/)![0]).toMatch(/color:\s*#[0-9a-f]{6}/i);
+    const block = css.slice(css.indexOf('.sticky-done'), css.indexOf('.more-notes'));
+    expect(block).not.toMatch(/opacity|transition|animation/);
   });
 
   it('loads the handwriting font from the bundle', () => {

@@ -362,7 +362,7 @@ describe('Home notes', () => {
     });
     renderHome(stateWith({ notes: [note()] }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     expect(screen.queryByText('Dinner is in the oven')).toBeNull(); // at once, before the Worker has answered
     await settle();
 
@@ -375,7 +375,7 @@ describe('Home notes', () => {
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
     renderHome(stateWith({ notes: [note()] }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
 
     expect(screen.getByText('Dinner is in the oven')).toBeTruthy();
@@ -387,12 +387,12 @@ describe('Home notes', () => {
     vi.stubGlobal('fetch', async () => new Response(null, { status }));
     renderHome(stateWith({ notes: [note()] }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(screen.getByText('Dinner is in the oven')).toBeTruthy();
 
     status = 404;
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(screen.queryByText('Dinner is in the oven')).toBeNull();
   });
@@ -437,7 +437,7 @@ describe('Home sizes', () => {
       expect(size, selector).toBeGreaterThanOrEqual(56);
     }
     // A sticky's dismiss button is a 48px target (spec section 2).
-    const dismiss = rule('.sticky-dismiss');
+    const dismiss = rule('.sticky-check');
     expect(Math.max(px(dismiss, 'width'), px(dismiss, 'min-width'))).toBeGreaterThanOrEqual(48);
     expect(Math.max(px(dismiss, 'height'), px(dismiss, 'min-height'))).toBeGreaterThanOrEqual(48);
   });

@@ -358,7 +358,7 @@ describe('Board stickies', () => {
     renderBoard(stateWith({ notes: [note('n1', 10), note('n2', 20)] }));
     const area = document.querySelector('.board-photos')!;
     expect(stickies().every((sticky) => area.contains(sticky) && sticky.classList.contains('sticky-board'))).toBe(true);
-    expect(document.querySelector('.sticky-dismiss')).toBeNull();
+    expect(document.querySelector('.sticky-check')).toBeNull();
     expect(document.querySelectorAll('button')).toHaveLength(0);
   });
 
