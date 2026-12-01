@@ -413,7 +413,7 @@ describe('Home notes', () => {
     expect(pokeNow).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps showing the tap until a new state agrees, then goes by the state', async () => {
+  it('holds the tap through a poll while the request is out, then goes by the state', async () => {
     const calls = deferredFetch();
     const view = renderHome(stateWith({ notes: [note()] }));
 
@@ -467,6 +467,33 @@ describe('Home notes', () => {
     expect(screen.queryByText('Dinner is in the oven')).toBeNull();
     view.setState(stateWith({ notes: [note()] })); // a poll that still had it
     expect(screen.queryByText('Dinner is in the oven')).toBeNull();
+  });
+
+  it('holds a second tap against the poll the first one asked for, and past the first one\'s time limit', async () => {
+    const calls = deferredFetch();
+    const view = renderHome(stateWith({ notes: [note()] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    calls[0].answer(new Response(null, { status: 204 }));
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark not done' }));
+    view.setState(stateWith({ notes: [note({ doneAt: '2026-10-22T14:05:00Z', doneBy: null })] })); // the first tap's poll
+    expect(isDone('Dinner is in the oven')).toBe(false);
+
+    await advance(5_000); // the second request is still out
+    expect(isDone('Dinner is in the oven')).toBe(false);
+  });
+
+  it('goes back to the state 5 s after the Worker took the tap if no new state comes', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    renderHome(stateWith({ notes: [note()] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    await settle(); // the poll it asks for finds nothing new (a 304), so no state comes
+    await advance(4_999);
+    expect(isDone('Dinner is in the oven')).toBe(true);
+    await advance(1);
+    expect(isDone('Dinner is in the oven')).toBe(false); // the state, which someone changed back on the phone
   });
 
   it('ends in the state of the last tap when an earlier request answers late', async () => {

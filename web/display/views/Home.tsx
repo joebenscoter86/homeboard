@@ -24,6 +24,8 @@ const DAYS = 3;
 const MAX_PER_DAY = 6;
 const MAX_NOTES = 2;
 const TOGGLE_TIMEOUT_MS = 10_000;
+/** How long a tap the Worker has taken holds when no new state comes (the poll after it found nothing new). */
+const CONFIRMED_HOLD_MS = 5_000;
 
 export type HomeProps = ViewProps;
 
@@ -41,9 +43,14 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   // The latest tap on each note, so an answer to an earlier one cannot undo a later one.
   const taps = useRef(new Map<string, number>());
   // How many states the cleanup below has looked at, and for each tap the Worker has taken, that
-  // count when it did: a state after that is the server's word, and wins.
+  // count when it did: a state after that is the server's word, and wins. Failing that, the tap
+  // holds for CONFIRMED_HOLD_MS, on the timer kept in `holds`.
   const statesSeen = useRef(0);
   const confirmed = useRef(new Map<string, number>());
+  const holds = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The overrides as last rendered, for a request's answer to look at.
+  const held = useRef(overrides);
+  held.current = overrides;
 
   const columns = layoutDays(state.events, {
     nowMs, tz, days: DAYS, maxPerDay: MAX_PER_DAY, filter: person === null ? null : new Set([person]),
@@ -52,6 +59,15 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   const visible = state.notes.filter((note) => !gone.has(note.id));
   const notes = forFridge(withOverrides(visible, overrides, new Date(nowMs).toISOString()));
   const arrivals = useArrivals(state.notes);
+
+  /** Forgets that the Worker took the tap on this note, and stops its timer. */
+  const unconfirm = (id: string) => {
+    confirmed.current.delete(id);
+    clearTimeout(holds.current.get(id));
+    holds.current.delete(id);
+  };
+
+  useEffect(() => () => holds.current.forEach((timer) => clearTimeout(timer)), []);
 
   // A tap holds until the state agrees with it, the note has left the state, or a state has come
   // since the Worker took the tap (someone may have changed the note again on the phone).
@@ -64,7 +80,7 @@ export function Home({ personFilter, ...bar }: HomeProps) {
         const takenAt = confirmed.current.get(id);
         if (note === undefined || (note.doneAt !== null) === done || (takenAt !== undefined && seen > takenAt)) {
           (next ??= new Map(current)).delete(id);
-          confirmed.current.delete(id);
+          unconfirm(id);
         }
       }
       return next ?? current;
@@ -83,13 +99,14 @@ export function Home({ personFilter, ...bar }: HomeProps) {
   /**
    * Shows the note checked off (or back on) at once and tells the Worker. If that fails the note
    * snaps back, since the next state would show it as it was anyway; if the note is gone already, it
-   * leaves the screen. Once it has worked, the next state decides. An answer to a tap that a later
-   * one on the same note has overtaken changes nothing.
+   * leaves the screen. Once it has worked, the next state decides, or the state there is after
+   * CONFIRMED_HOLD_MS. An answer to a tap that a later one on the same note has overtaken changes
+   * nothing.
    */
   async function toggleDone(id: string, done: boolean): Promise<void> {
     const tap = (taps.current.get(id) ?? 0) + 1;
     taps.current.set(id, tap);
-    confirmed.current.delete(id);
+    unconfirm(id);
     setOverrides((current) => new Map(current).set(id, done));
     let status = 0; // 0: no answer
     try {
@@ -104,7 +121,13 @@ export function Home({ personFilter, ...bar }: HomeProps) {
     }
     if (taps.current.get(id) === tap) {
       if (status === 200) {
-        confirmed.current.set(id, statesSeen.current);
+        if (held.current.has(id)) {
+          confirmed.current.set(id, statesSeen.current);
+          holds.current.set(id, setTimeout(() => {
+            unconfirm(id);
+            release(id);
+          }, CONFIRMED_HOLD_MS));
+        }
       } else {
         if (status === 404) setGone((current) => new Set(current).add(id));
         release(id);
