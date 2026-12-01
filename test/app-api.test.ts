@@ -778,6 +778,49 @@ describe('/api/app/notes', () => {
     expect((await db.prepare('SELECT id FROM notes').all<{ id: string }>()).results).toEqual([{ id: newer.id }]);
   });
 
+  it('lists a new note before a done one, with who and when', async () => {
+    const { get, post } = await setup();
+    const doneNote = (await json(await post('/api/app/notes', { text: 'Done one' }))).note as NoteRow;
+    vi.setSystemTime(T0 + MINUTE);
+    const fresh = (await json(await post('/api/app/notes', { text: 'Fresh' }))).note as NoteRow;
+    vi.setSystemTime(T0 + 2 * MINUTE);
+    expect((await post(`/api/app/notes/${doneNote.id}/done`, undefined, 'alex@example.com')).status).toBe(204);
+    expect((await json(await get('/api/app/notes'))).notes).toEqual([fresh, { ...doneNote, doneAt: iso(T0 + 2 * MINUTE), doneBy: 'alex' }]);
+  });
+
+  it('done from the phone stores the Access email local part, and undone clears it', async () => {
+    const { db, post } = await setup();
+    const { note } = await json(await post('/api/app/notes', { text: 'Milk' }));
+    const read = () => db.prepare('SELECT done_at, done_by FROM notes WHERE id = ?').bind(note.id).first<{ done_at: string | null; done_by: string | null }>();
+
+    vi.setSystemTime(T0 + MINUTE);
+    const done = await post(`/api/app/notes/${note.id}/done`, undefined, 'alex.b+fridge@example.com');
+    expect(done.status).toBe(204);
+    expect(await done.text()).toBe('');
+    expect(await read()).toEqual({ done_at: iso(T0 + MINUTE), done_by: 'alex.b+fridge' });
+
+    expect((await post(`/api/app/notes/${note.id}/undone`)).status).toBe(204);
+    expect(await read()).toEqual({ done_at: null, done_by: null });
+  });
+
+  it('done and undone answer 404 for an unknown note', async () => {
+    const { post } = await setup();
+    for (const action of ['done', 'undone']) {
+      const res = await post(`/api/app/notes/nothing/${action}`);
+      expect(res.status).toBe(404);
+      expect(await json(res)).toEqual({ error: 'unknown note' });
+    }
+  });
+
+  it('done and undone need Access', async () => {
+    const { app, env, post } = await setup();
+    const { note } = await json(await post('/api/app/notes', { text: 'Milk' }));
+    for (const action of ['done', 'undone']) {
+      const res = await app.request(`/api/app/notes/${note.id}/${action}`, { method: 'POST', headers: { Origin: PAGE_ORIGIN } }, env);
+      expect(res.status).toBe(401);
+    }
+  });
+
   it('dismissing is idempotent and keeps the first time', async () => {
     const { db, post, asFrame } = await setup();
     const { note } = await json(await post('/api/app/notes', { text: 'Milk', expiresInH: 48 }));

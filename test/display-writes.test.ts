@@ -321,3 +321,52 @@ describe('GET /api/display/notes-rev', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('POST /api/display/notes/:id/done, /undone and /dismiss', () => {
+  const note = (expiresAt: string | null = null) =>
+    createNote(db, { id: 'n1', text: 'Milk', author: 'alex', createdAt: new Date(T0).toISOString(), expiresAt });
+  const fridge = (action: string, id = 'n1', cookie: string | null = frame.cookie) =>
+    app.request(`/api/display/notes/${id}/${action}`, { method: 'POST', headers: cookie ? webview(cookie) : { Origin: PAGE_ORIGIN } }, env());
+  const row = () => db.prepare('SELECT done_at, done_by, dismissed_at FROM notes WHERE id = ?').bind('n1')
+    .first<{ done_at: string | null; done_by: string | null; dismissed_at: string | null }>();
+  const rev = async () => (await (await app.request('/api/display/notes-rev', { headers: { cookie: frame.cookie } }, env())).json() as { rev: number }).rev;
+
+  it('/done marks the note done with no name, answers 204 and moves the revision', async () => {
+    await note();
+    const before = await rev();
+    const res = await fridge('done');
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe('');
+    expect(await row()).toEqual({ done_at: new Date(T0).toISOString(), done_by: null, dismissed_at: null });
+    expect(await rev()).toBe(before + 1);
+  });
+
+  it('/undone reverses it', async () => {
+    await note();
+    await fridge('done');
+    const before = await rev();
+    expect((await fridge('undone')).status).toBe(204);
+    expect(await row()).toEqual({ done_at: null, done_by: null, dismissed_at: null });
+    expect(await rev()).toBe(before + 1);
+  });
+
+  it('/dismiss behaves like /done', async () => {
+    await note();
+    expect((await fridge('dismiss')).status).toBe(204);
+    expect(await row()).toEqual({ done_at: new Date(T0).toISOString(), done_by: null, dismissed_at: null });
+  });
+
+  it.each(['done', 'undone', 'dismiss'])('/%s answers 404 for an unknown note and for an expired one', async (action) => {
+    expect((await fridge(action, 'nothing')).status).toBe(404);
+    await note(new Date(T0 - HOUR).toISOString());
+    const res = await fridge(action);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'unknown note' });
+  });
+
+  it.each(['done', 'undone', 'dismiss'])('/%s answers 401 without the device cookie', async (action) => {
+    await note();
+    expect((await fridge(action, 'n1', null)).status).toBe(401);
+    expect(await count('notes', 'done_at IS NOT NULL')).toBe(0);
+  });
+});

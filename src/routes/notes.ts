@@ -1,8 +1,8 @@
-// Fridge notes (PRD F11). The phone page (behind Access) posts, lists and deletes them; the frame
-// (behind deviceAuth) dismisses them. Which notes the fridge shows, Filming mode's cut included, is
-// buildDisplayState's job.
-import { Hono } from 'hono';
-import { createNote, deleteNote, listVisibleNotes, markNoteDone } from '../db/repos';
+// Fridge notes (PRD F11). The phone page (behind Access) posts, lists and deletes them; the phone
+// page and the frame (behind deviceAuth) both mark them done and undone. Only the phone deletes.
+// Which notes the fridge shows, Filming mode's cut included, is buildDisplayState's job.
+import { Hono, type Context } from 'hono';
+import { createNote, deleteNote, listVisibleNotes, markNoteDone, markNoteUndone, type NoteToggle } from '../db/repos';
 import type { AppEnv } from '../env';
 import { NOT_AN_OBJECT, readObject, trimmedText } from './input';
 
@@ -11,6 +11,10 @@ const DEFAULT_LIFETIME_H = 24;
 const MAX_LIFETIME_H = 168;
 const HOUR_MS = 3_600_000;
 
+/** 204 for a done or undone that worked or changed nothing; 404 when the note is not on the fridge. */
+const answer = (c: Context<AppEnv>, result: NoteToggle) =>
+  result === 'not-visible' ? c.json({ error: 'unknown note' }, 404) : c.body(null, 204);
+
 /** Who the fridge names as the writer: the part of the Access email before the `@`, never the whole address. */
 const authorOf = (identity: string): string => identity.split('@')[0]!;
 
@@ -18,7 +22,7 @@ const authorOf = (identity: string): string => identity.split('@')[0]!;
 
 export const appNotesRoutes = new Hono<AppEnv>();
 
-/** `{ notes }` still on the fridge (not dismissed, not expired), newest first. */
+/** `{ notes }` still on the fridge, newest first: open ones, then done ones, which stay for 24 hours. */
 appNotesRoutes.get('/', async (c) => {
   return c.json({ notes: await listVisibleNotes(c.env.DB, Date.now()) });
 });
@@ -54,13 +58,23 @@ appNotesRoutes.delete('/:id', async (c) => {
   return c.body(null, 204);
 });
 
+/** 204, and again keeps the first time; `doneBy` is the Access email's local part. 404 if it is not showing. */
+appNotesRoutes.post('/:id/done', async (c) =>
+  answer(c, await markNoteDone(c.env.DB, c.req.param('id'), { nowMs: Date.now(), by: authorOf(c.var.identity) })));
+
+/** 204 and the note is open again, even a done one past its expiry. 404 if it is not showing. */
+appNotesRoutes.post('/:id/undone', async (c) => answer(c, await markNoteUndone(c.env.DB, c.req.param('id'), Date.now())));
+
 // ---- the frame: mounted at /api/display, behind deviceAuth ----
 
 export const displayNotesRoutes = new Hono<AppEnv>();
 
-/** The fridge's "dismiss" marks the note done: 204, and again keeps the first time. 404 if it is not showing. */
-displayNotesRoutes.post('/notes/:id/dismiss', async (c) => {
-  const result = await markNoteDone(c.env.DB, c.req.param('id'), { nowMs: Date.now(), by: null });
-  if (result === 'not-visible') return c.json({ error: 'unknown note' }, 404);
-  return c.body(null, 204);
-});
+/** The fridge marks a note done, with no name: 204, and again keeps the first time. 404 if it is not showing. */
+const fridgeDone = async (c: Context<AppEnv>) =>
+  answer(c, await markNoteDone(c.env.DB, c.req.param('id') ?? '', { nowMs: Date.now(), by: null }));
+displayNotesRoutes.post('/notes/:id/done', fridgeDone);
+/** The old name for `/done`, for a frame page that has not reloaded yet. */
+displayNotesRoutes.post('/notes/:id/dismiss', fridgeDone);
+
+/** 204 and the note is open again. 404 if it is not showing. */
+displayNotesRoutes.post('/notes/:id/undone', async (c) => answer(c, await markNoteUndone(c.env.DB, c.req.param('id'), Date.now())));
