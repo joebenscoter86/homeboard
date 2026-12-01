@@ -19,8 +19,9 @@ export interface ModeInput {
   /** The view the screen is on, as it was left. */
   view: View;
   /**
-   * At night: a tap on the night clock opened Home, and it has been touched within `homeAfterMs`
-   * since. The screen machine keeps this; here it only means Home stays up.
+   * At night: a tap on the night clock opened the board (and a touch on it, Home), and it has been
+   * touched within `homeAfterMs` since. The screen machine keeps this, and which of the two is up;
+   * here it only means the screen stays lit on the view it is on.
    */
   nightOpen?: boolean;
 }
@@ -28,8 +29,8 @@ export interface ModeInput {
 /**
  * The mode and the view for `s`.
  * - At night (the plan is dark) it is dark, except for `nightWakeMs` after a touch or someone being
- *   seen, when it is `night-wake`, or while `nightOpen` (a tap on the night clock opened Home), when
- *   it is `interactive` on the view it is on. The view is Home again by day.
+ *   seen, when it is `night-wake`, or while `nightOpen` (a tap on the night clock opened the board),
+ *   when it is `interactive` on the view it is on (the screen machine shows the board over it). The view is Home again by day.
  * - By day it is `photos` (the board) once it has been `photoAfterMs` since the last touch and the
  *   last sighting; until then `interactive`. Photos or not: the board without them still shows the
  *   notes and the day.
