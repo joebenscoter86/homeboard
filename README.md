@@ -117,7 +117,8 @@ Read CLAUDE.md in this repo and help me build Homeboard. Stop and ask me before 
 
 The step-by-step guides are in [`docs/setup/`](docs/setup/):
 [Google](docs/setup/google.md), [Cloudflare](docs/setup/cloudflare.md),
-[the frame](docs/setup/frame.md) and [the install](docs/setup/install.md).
+[the frame](docs/setup/frame.md), [the install](docs/setup/install.md) and
+[notes from your texts](docs/setup/text-messages.md).
 
 Before you buy:
 - **Only one board is covered:** the SSA RK3326 with Android 8.1 and WebView 106. The same Amazon
@@ -143,7 +144,8 @@ git config core.hooksPath .githooks
 The family keeps using Google Calendar on their phones. Each calendar is shared with a Google service
 account, so there's no login to expire. A Cloudflare Worker reads those calendars every 2 minutes and
 caches the events in D1. Photos come in by email or from the phone page, sized to fit 1280×800, and
-live in R2. Notes come in by text message or from the phone page. The frame runs a small kiosk app, a fork of Wes's Home HQ, as its Home screen. The kiosk
+live in R2. Notes come in by text message, from the phone page, or from the iMessages on a
+household Mac ([notes from your texts](docs/setup/text-messages.md)). The frame runs a small kiosk app, a fork of Wes's Home HQ, as its Home screen. The kiosk
 shows one page, `/display`, which asks the Worker for fresh data every 30 s using its device token.
 The page owns the brightness plan and calls the kiosk's bridge to set the backlight to 0 at night.
 The fridge can add an event to a shared Family calendar, but it never edits or deletes. The phone
