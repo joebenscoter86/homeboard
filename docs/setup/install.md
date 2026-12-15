@@ -8,8 +8,8 @@ anything.
 
 | Item | About |
 |---|---|
-| 4 rubber-coated N52 disc magnets (K&J DC6TP-N52) | $26 |
-| VHB tape | $8 |
+| Rubber-coated N52 disc magnets (planned: K&J DC6TP-N52). The mount that worked uses one magnet with a threaded hole and screw ([Magnets](#magnets)) | $26 for 4 |
+| VHB tape (skip it: it didn't stick to the rubber-coated magnets) | $8 |
 | 5 V / 2 A USB-A charger | $10 |
 | 10 ft USB-A to USB-C cable | $8 |
 | Paintable cord cover | $16 |
@@ -31,10 +31,25 @@ Do this before buying magnets.
 
 ## Magnets
 
+**What worked on the reference unit: one magnet and a screw.** The tape plan below failed in
+practice; the screw hang held.
+- **The tape didn't hold.** Double-sided tape wouldn't stick to the rubber-coated magnets, so the
+  magnets couldn't be fixed to the frame's back.
+- **The screw hang worked.** The magnets that were bought have a threaded hole for a screw.
+  1. Put **one** magnet on the fridge.
+  2. Screw its screw in, leaving about **¼ in (6 mm)** sticking out.
+  3. Hang the frame on that screw, the way it would hang on a wall nail.
+- **The catch: it isn't flush.** The frame hangs out from the door instead of lying flat against it.
+  It looks a little untidy, but it also leaves the back plenty of air (see [Heat](#heat)).
+- **Before you copy it,** check that your magnet has a threaded hole and a screw that fits it, and
+  that your frame's back has somewhere to hang on a nail.
+
+The original plan, untested here past the tape:
 - **How much pull.** On a vertical surface, magnets hold by friction: only about 15–25% of their
   rated pull. At 1.2 lb, aim for **20 lb or more of total rated pull**.
 - **Which magnets.** Use 4 rubber-coated N52 discs, stuck near the corners with VHB tape. They grip,
-  don't scratch, and leave about a 6 mm air gap.
+  don't scratch, and leave about a 6 mm air gap. On the reference unit the tape didn't bond to the
+  rubber coating.
 - **Keep the vents clear.** Check the back for vents before sticking anything on. The frame must not
   seal flat against the fridge.
 - **Keep any sensor window clear.** The reference unit has none.
@@ -111,7 +126,8 @@ days).
 
 ### 7-day soak (on the fridge)
 
-1. **Mount it** (Ask): magnets on, cable in the cord cover, slack loop at the hinge.
+1. **Mount it** (Ask): the magnet and screw (see [Magnets](#magnets)), cable in the cord cover,
+   slack loop at the hinge.
 2. **Leave it alone for 7 days:** zero touches, the full app running.
 3. **Pass:**
    - 7 days, zero touches;
