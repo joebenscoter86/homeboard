@@ -8,12 +8,13 @@ Family can text a note to the fridge.
 
 ![The Homeboard display with demo data: a clock, a fridge note, and today plus the next two days for two people](docs/images/screens.png)
 
-The display page at 1280×800, the frame's own resolution, showing the made-up demo household from
-[`seed/demo.json`](seed/demo.json). It's a capture from a local dev run, not a photo of the frame. A
-photo of the frame on the fridge comes once it's mounted.
+This screenshot shows the display at the frame's native 1280×800 resolution with a fictional
+household from [the demo data](seed/demo.json).
 
-**Status:** the web app and the kiosk app are built and running on my frame. The frame isn't on the
-fridge yet, and the soak tests run after launch (see below).
+**The frame is on my fridge.** The web app and kiosk are running on it. I hung the frame from
+the screw on one threaded magnet, which leaves a small gap behind it. Skip the double-sided tape.
+It didn't stick to the rubber coating on the magnets. See [how I mounted it](docs/setup/install.md#magnets) for
+what to check on your own frame and fridge.
 
 ## Honest numbers
 
@@ -22,15 +23,15 @@ fridge yet, and the soak tests run after launch (see below).
 | Item | Price | Where the number comes from |
 |---|---|---|
 | The frame (10.1", SSA RK3326 board) | $59.99–69.99 | Amazon list prices for the two listings I'd buy from, checked October 2026 ([research/06](docs/research/06-frame-hack.md)) |
-| Fridge kit: 4 magnets, VHB tape, 5 V charger, 10 ft cable, cord cover, ADB data cable | ≈ $80 | The planned kit in [PRD §6](docs/PRD.md#6-physical-install-frame-edition) |
-| Steel plates, only if your fridge door isn't magnetic | $12 | Same |
-| **Up front** | **≈ $140–150** | Less if your drawer has spare cables and chargers |
+| 5 V charger, 10 ft power cable and cord cover | ≈ $34 | [October 2026 estimates](docs/setup/install.md) of $10, $8 and $16 |
+| **Frame and power accessories** | **≈ $94–104** | Before mounting hardware or any extra USB data cable |
+| One threaded magnet with a matching screw | Varies | Check the [mounting notes](docs/setup/install.md#magnets) before buying. The old $26 estimate was for a pack of four. |
+| Optional steel plates for a nonmagnetic door | ≈ $12 | [Install guide](docs/setup/install.md#fridge-test) |
 | Cloudflare Workers Paid | $5 a month | What Homeboard is tested on ([PRD §7.6](docs/PRD.md#76-health-and-nothing-to-babysit)). The free plan isn't tested |
 | A domain on Cloudflare, if you don't have one | about $10 a year | [PRD §15](docs/PRD.md#15-open-questions-for-joe-and-the-household) |
 
-These are list prices from my research, not receipts. The frame notes don't record which listing my
-unit came from yet, and the kit isn't on the fridge yet. One saving: I didn't need the ADB cable. A
-phone's USB-C cable, plugged straight into my Mac, worked.
+These are estimates from my research. I didn't record which listing my frame came from.
+For setup, I connected the frame to my Mac with my phone's USB-C data cable.
 
 ### Time
 
@@ -76,13 +77,12 @@ treat them as approximate.
 
 ### The soak
 
-**Not done.** I launched before the soaks:
-- a 5-day soak with the frame on the counter;
-- then a 7-day soak on the fridge, hands-off.
+**The seven-day fridge test is still unverified.** The [frame notes](docs/frame-notes/ssa-rk3326.md)
+record the recovery checks above. They don't yet show a full week of hands-off operation.
 
-The pass bar is no hangs, under 65 °C, and no stale stretch over 10 minutes
-([PRD §14](docs/PRD.md#14-build-phases-rough-a-detailed-plan-comes-next)). The results will land in
-the [frame notes](docs/frame-notes/ssa-rk3326.md). Until then, running 24/7 is unproven.
+The [test plan](docs/setup/install.md#soak-test) calls for five days on the counter, then seven
+days on the fridge without touching the screen. For that week, the frame must stay below 65 °C,
+report no stale stretches, leave no reporting gap longer than 10 minutes and go dark every night.
 
 ## Two ways to get this
 
